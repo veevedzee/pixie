@@ -1,0 +1,145 @@
+/* Design tokens. Theme palettes are locked; everything else derives from them. */
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --rail: 72px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 160ms;
+  --blur: none;
+  --inner-hl: none;
+  --control-radius: var(--radius-sm);
+}
+
+/* 1. Pumpkin Harvest */
+[data-theme="pumpkin"] {
+  color-scheme: dark;
+  --bg: #181210;
+  --surface: #221a16;
+  --surface-2: #2d231e;
+  --surface-3: #3a2e27;
+  --border: #4a3b32;
+  --text: #faf5f0;
+  --muted: #c9b8aa;   /* 9.0:1 on --bg */
+  --accent: #ea580c;
+  --accent-hover: #f97316;
+  --on-accent: #181210;
+  --accent-text: #fb923c; /* accent used as text: 7.6:1 */
+  --highlight: #fbbf24;
+  --moodle: #f97316;
+  --class-base: #f97316;
+  --due-base: #fbbf24;
+  --exam-base: #fb7185;
+  --allday-base: #c9b8aa;
+  --manual: #fbbf24;
+  --danger: #f87171;
+  --focus: #fbbf24;
+}
+
+/* 2. Liquid Glass (desktop blur comes from Mica/Acrylic; window is transparent) */
+[data-theme="glass"] {
+  color-scheme: dark;
+  --bg: var(--glass-bg, transparent);
+  --surface: rgba(255, 255, 255, 0.10);
+  --surface-2: rgba(255, 255, 255, 0.16);
+  --surface-3: rgba(255, 255, 255, 0.26);
+  --text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --rail-bg: rgba(255, 255, 255, 0.06);
+  --input-bg: rgba(255, 255, 255, 0.10);
+  --dialog-bg: rgba(28, 30, 44, 0.94);
+  --border: rgba(255, 255, 255, 0.22);
+  --text: #ffffff;
+  --muted: rgba(255, 255, 255, 0.78);
+  --accent: #ffffff;
+  --accent-hover: rgba(255, 255, 255, 0.85);
+  --on-accent: #10121c;
+  --accent-text: #ffffff;
+  --highlight: #ffd76a;
+  --moodle: #7dd3fc;
+  --class-base: #7dd3fc;
+  --due-base: #f0abfc;
+  --exam-base: #fda4af;
+  --allday-base: #d1d5db;
+  --manual: #f0abfc;
+  --danger: #fca5a5;
+  --focus: #ffffff;
+  --blur: blur(24px) saturate(180%);
+  --inner-hl: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --control-radius: 999px;
+}
+[data-theme="glass"][data-reduce="1"] {
+  --bg: #14161f;
+  --surface: #20232f;
+  --surface-2: #2a2e3c;
+  --surface-3: #363b4c;
+  --border: #3f4456;
+  --muted: #c3c8d6;
+  --blur: none;
+  --text-shadow: none;
+  --rail-bg: #1a1d28;
+  --input-bg: #2a2e3c;
+  --dialog-bg: #20232f;
+}
+
+/* 3. Minimal Slate: light by default, dark when Windows is in dark mode */
+[data-theme="slate"] {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #eef0f4;
+  --surface-3: #e2e6ec;
+  --border: #d5dae2;
+  --text: #0f172a;
+  --muted: #475569;   /* 7.2:1 */
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --on-accent: #ffffff;
+  --accent-text: #1d4ed8;
+  --highlight: #b45309;
+  --moodle: #2563eb;
+  --class-base: #2563eb;
+  --due-base: #c2410c;
+  --exam-base: #be123c;
+  --allday-base: #64748b;
+  --manual: #0f766e;
+  --danger: #b91c1c;
+  --focus: #2563eb;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="slate"] {
+    color-scheme: dark;
+    --bg: #0f1115;
+    --surface: #171a20;
+    --surface-2: #1f232b;
+    --surface-3: #2a2f39;
+    --border: #333946;
+    --text: #e8ebf0;
+    --muted: #a3abb9;
+    --accent: #60a5fa;
+    --accent-hover: #93c5fd;
+    --on-accent: #0f1115;
+    --accent-text: #93c5fd;
+    --highlight: #fbbf24;
+    --moodle: #60a5fa;
+    --class-base: #60a5fa;
+    --due-base: #fb923c;
+    --exam-base: #fb7185;
+    --allday-base: #94a3b8;
+    --manual: #2dd4bf;
+    --danger: #f87171;
+    --focus: #93c5fd;
+  }
+}

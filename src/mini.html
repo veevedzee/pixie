@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pixie mini player</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+    #mini { position: absolute; left: 0; top: calc(var(--oy, 0) * 1px * var(--s)); width: 100vw; height: calc(54px * var(--s)); }
+    #pets { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .pet { position: absolute; left: 0; top: 0; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: auto; cursor: grab; touch-action: none; }
+    #mini > * { position: absolute; image-rendering: pixelated; }
+    canvas { inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    /* hit areas over the drawn buttons (positions in skin pixels x --s) */
+    .hit { padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 3px; }
+    .hit:focus-visible { outline: 2px solid #fff; }
+    #stage { left: calc(6px * var(--s)); top: calc(13px * var(--s)); width: calc(34px * var(--s)); height: calc(36px * var(--s)); overflow: hidden; border-radius: calc(3px * var(--s)); }
+    #stage img { display: block; width: calc(32px * var(--s)); height: calc(32px * var(--s)); margin: calc(3px * var(--s)) 0 0 calc(1px * var(--s)); image-rendering: pixelated; transition: transform 90ms steps(1); }
+    #stage img.cover { width: 100%; height: 100%; margin: 0; object-fit: cover; image-rendering: auto; }
+    .playing #stage img.up:not(.cover) { transform: translateY(calc(-1px * var(--s))); }
+    #prev { left: calc(122px * var(--s)); top: calc(24px * var(--s)); width: calc(13px * var(--s)); height: calc(13px * var(--s)); }
+    #play { left: calc(137px * var(--s)); top: calc(24px * var(--s)); width: calc(13px * var(--s)); height: calc(13px * var(--s)); }
+    #next { left: calc(152px * var(--s)); top: calc(24px * var(--s)); width: calc(13px * var(--s)); height: calc(13px * var(--s)); }
+    .desktop #mini { cursor: grab; }
+    .desktop.locked #mini { cursor: default; }
+    #lock { left: calc(155px * var(--s)); top: calc(8px * var(--s)); width: calc(11px * var(--s)); height: calc(11px * var(--s)); }
+    #lock[hidden] { display: none; }
+  </style>
+  <script src="pixelfont.js" defer></script>
+  <script src="pets-meta.js" defer></script>
+  <script src="pets.js" defer></script>
+  <script src="mini.js" defer></script>
+</head>
+<body>
+  <div id="pets"></div>
+  <div id="mini" role="group" aria-label="Pixie mini player">
+    <canvas id="c" aria-hidden="true"></canvas>
+    <div id="stage"><img id="pix" src="sprites/music/stage_open.png" alt=""></div>
+    <button class="hit" id="prev" aria-label="Previous song"></button>
+    <button class="hit" id="play" aria-label="Play"></button>
+    <button class="hit" id="next" aria-label="Next song"></button>
+    <button class="hit" id="lock" aria-pressed="false" aria-label="Lock the mini player in place" hidden></button>
+  </div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# build output
+src-tauri/target/
+node_modules/
+
+# local tool and editor files
+.impeccable/
+.claude/
+.vscode/
+*.log
+
+# outdated screenshot from the UniDash days (replace with new ones in docs/screenshots/)
+docs/screenshot.png
+
+# never commit personal data
+*.db
+*.db-journal
+.env
+.impeccable.md

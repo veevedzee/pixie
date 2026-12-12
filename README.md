@@ -1,0 +1,84 @@
+﻿# Pixie
+
+A local-first Windows desktop app for uni life. Moodle deadlines, your timetable, a study timer, Outlook, WhatsApp and music, all in one window, with a pixel-art fox for company.
+
+Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML, CSS and JavaScript. No account, no server, no tracking: your data stays in one file on your PC.
+
+<!-- Add screenshots: save them in docs/screenshots/ and link them here, e.g.
+![Calendar](docs/screenshots/calendar.png) -->
+
+## Features
+
+- **Calendar** with month, week and agenda views. Syncs your Moodle deadlines and lets you add your own events, with checklists inside events.
+- **Quick add**: type `ECE212 quiz thu 10am` and it becomes an event.
+- **Schedule**: your weekly class timetable.
+- **Focus**: a study timer with history, weekly chart, streaks and time per course, an exam countdown, and an "Add a test" card.
+- **Inbox, WhatsApp, Courses and Music** tabs that dock Outlook on the web, WhatsApp Web, Moodle and Anghami inside Pixie (as Microsoft Edge app windows).
+- **Mini player** for what's playing, with play/pause/skip.
+- **Weather** with rain and storm alerts (Open-Meteo, no key needed).
+- **Morning briefing**: one notification with today's classes, what's due and the weather.
+- **Notifications** for new Moodle items, deadlines 24 hours ahead and classes.
+- **Three themes** (Pumpkin Harvest, Liquid Glass, Minimal Slate), **Fox mode**, and desktop pets.
+- Turn off any tab you don't use in **Settings → Tabs**.
+- Lives in the system tray and can start with Windows.
+
+## Install
+
+Download `Pixie-setup.exe` from the [Releases](../../releases) page and run it.
+
+The build is not code-signed, so Windows SmartScreen may warn you: click **More info → Run anyway**.
+
+## Setup
+
+1. **Moodle:** in Moodle open *Calendar → Export calendar*, choose *All events* and *Recent and upcoming*, copy the calendar URL, then paste it in **Settings → Calendar** and press *Test & sync now*.
+2. **Outlook / WhatsApp / Anghami:** open their tab and sign in once inside the window. Pixie keeps you signed in.
+3. Optional: the in-app email preview needs an Azure app registration your university approves. See [docs/azure-setup.md](docs/azure-setup.md).
+
+## Privacy
+
+- Events, settings and study history are stored in `%APPDATA%\com.unidash.desktop\unidash.db`. Back it up by copying that file while Pixie is closed.
+- Your Moodle link and Microsoft sign-in are stored in **Windows Credential Manager**, never in the database or the code.
+- Pixie only talks to your Moodle, Microsoft (if you sign in), Open-Meteo for weather, and the web apps you open.
+
+## Build from source
+
+Requirements:
+
+1. Rust with the MSVC toolchain: <https://rustup.rs>
+2. Visual Studio Build Tools with **Desktop development with C++**
+3. WebView2 runtime (already on Windows 10/11)
+4. `cargo install tauri-cli --version "^2" --locked`
+
+> The project path must not contain an apostrophe: Windows' resource compiler fails on it.
+
+```powershell
+cd src-tauri
+cargo tauri dev      # run in development
+cargo test           # tests (Moodle sync uses tests/fixtures/moodle.ics)
+cargo tauri build    # installers in src-tauri/target/release/bundle/
+```
+
+## Project layout
+
+```
+src/                  frontend (HTML/CSS/JS, no build step)
+  app.js              tabs, calendar, focus, settings
+  fox.js, pets.js     Fox mode and desktop pets
+  mini.html, mini.js  mini player window
+  quickadd.js         quick-add parser
+src-tauri/src/
+  lib.rs              tray, window, commands
+  db.rs               SQLite schema and migrations
+  moodle_sync.rs      Moodle calendar sync and notifications
+  outlook_win.rs      docking Edge app windows into Pixie
+  media.rs            now playing via Windows media controls
+  focus.rs            study timer and history
+  weather.rs          weather and alerts
+  outlook.rs          Microsoft Graph sign-in (optional)
+docs/                 Azure setup and the scripts that draw the pixel art
+tests/fixtures/       sample Moodle calendar
+```
+
+## Licence
+
+[MIT](LICENSE). Pixie is not affiliated with Moodle, Microsoft, WhatsApp or Anghami.

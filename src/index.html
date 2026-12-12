@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pixie</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="pixelfont.js" defer></script>
+  <script src="quickadd.js" defer></script>
+  <script src="pets-meta.js" defer></script>
+  <script src="pets.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="fox.js" defer></script>
+</head>
+<body>
+  <header class="titlebar" id="titlebar">
+    <span class="titlebar-name">Pixie</span>
+    <div class="win-btns">
+      <button class="win-btn" data-win="minimize" aria-label="Minimize"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8"/></svg></button>
+      <button class="win-btn" data-win="maximize" aria-label="Maximize"><svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7"/></svg></button>
+      <button class="win-btn close" data-win="close" aria-label="Close"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>
+    </div>
+  </header>
+  <nav class="rail" aria-label="Main">
+    <img class="logo" src="logo.png" alt="Pixie" width="36" height="36">
+    <button class="rail-btn" data-view="calendar" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+      <span>Calendar</span>
+    </button>
+    <button class="rail-btn" data-view="schedule">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M3.5 9h17M9 9v11M15 9v11"/><path d="M5.5 12h2M11 15h2M17 12h1.5"/></svg>
+      <span>Schedule</span>
+    </button>
+    <button class="rail-btn" data-view="inbox">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M4 7l8 6 8-6"/></svg>
+      <span>Inbox</span>
+    </button>
+    <button class="rail-btn" data-view="whatsapp">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.5 19z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z"/></svg>
+      <span>WhatsApp</span>
+    </button>
+    <button class="rail-btn" data-view="anghami">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>
+      <span>Music</span>
+    </button>
+    <button class="rail-btn" data-view="courses">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/></svg>
+      <span>Courses</span>
+    </button>
+    <button class="rail-btn" data-view="focus">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.8h5M12 2.8v2.7"/></svg>
+      <span>Focus</span>
+    </button>
+    <button class="rail-btn" data-view="weather">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M9 2.5v1.5M2.5 9H4M4.4 4.4l1 1M13.6 4.4l-1 1"/><path d="M8 20h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.5 1.5A2.8 2.8 0 0 0 8 20z"/></svg>
+      <span>Weather</span>
+    </button>
+    <button class="rail-btn" data-view="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+
+  <main id="main">
+    <div class="pets" id="pets" aria-label="Desktop pets"></div>
+    <section id="view-calendar" class="view" aria-labelledby="cal-title">
+      <header class="toolbar">
+        <div class="toolbar-group">
+          <button class="btn icon" id="prev" aria-label="Previous period" title="Previous (←)">‹</button>
+          <button class="btn" id="today" title="Today (T)">Today</button>
+          <button class="btn icon" id="next" aria-label="Next period" title="Next (→)">›</button>
+          <h1 class="period-title"><button id="cal-title" class="title-btn" title="Go to a date (G)"></button></h1>
+          <input type="date" id="goto-date" class="sr-only" tabindex="-1" aria-label="Go to date">
+        </div>
+        <div class="toolbar-group">
+          <input type="search" id="search" class="search" placeholder="Search events  /" aria-label="Search events">
+          <div class="segmented small" id="week-style" role="group" aria-label="Week layout" hidden>
+            <button data-wstyle="list" aria-pressed="true">List</button>
+            <button data-wstyle="grid" aria-pressed="false">Grid</button>
+          </div>
+          <div class="segmented" role="group" aria-label="Calendar view">
+            <button data-mode="month" aria-pressed="true">Month</button>
+            <button data-mode="week" aria-pressed="false">Week</button>
+            <button data-mode="agenda" aria-pressed="false">Agenda</button>
+          </div>
+          <button class="btn primary" id="add-event" title="New event (N)">+ Add event</button>
+        </div>
+      </header>
+      <div class="cal-layout">
+        <div class="cal-main">
+          <div class="legend">
+            <span class="tag class">Class</span><span class="tag due">Assignment</span><span class="tag exam">Test</span><span>M = from Moodle</span>
+            <span class="sync-line" id="sync-line" role="status"></span>
+          </div>
+          <div id="cal-body" class="cal-body"></div>
+        </div>
+        <aside class="upnext" aria-labelledby="upnext-title">
+          <h2 id="upnext-title">Up next</h2>
+          <p class="upnext-sub">Deadlines in the next 7 days</p>
+          <ol id="upnext-list" class="upnext-list"></ol>
+        </aside>
+      </div>
+    </section>
+
+    <section id="view-schedule" class="view" hidden aria-labelledby="sched-title">
+      <header class="toolbar">
+        <div class="toolbar-group">
+          <h1 id="sched-title" class="period-title"></h1>
+        </div>
+        <div class="toolbar-group">
+          <button class="btn icon" id="sched-prev" aria-label="Previous week">‹</button>
+          <button class="btn" id="sched-today">This week</button>
+          <button class="btn icon" id="sched-next" aria-label="Next week">›</button>
+          <button class="btn primary" id="add-class">+ Add class</button>
+        </div>
+      </header>
+      <div id="sched-body" class="sched-body"></div>
+    </section>
+
+    <section id="view-inbox" class="view" hidden aria-labelledby="inbox-title">
+      <header class="toolbar">
+        <div class="toolbar-group"><h1 id="inbox-title" class="period-title">Inbox</h1></div>
+        <div class="toolbar-group">
+          <button class="btn" id="refresh-mail" hidden>Refresh</button>
+          <button class="btn primary" id="open-owa">Open Outlook</button>
+        </div>
+      </header>
+      <div class="outlook-card panel" id="outlook-card">
+        <div class="outlook-art" aria-hidden="true"></div>
+        <h2>Your uni Outlook, one click away</h2>
+        <p class="help">Outlook opens in its own app window, with no browser toolbar. Sign in once with your uni account and Microsoft Authenticator and it stays signed in. Outlook can also show its own new-email notifications.</p>
+        <button class="btn primary big" id="open-outlook-big">Open Outlook</button>
+        <p class="help small">Also in the tray menu. Tip: once it's open, right-click its taskbar icon and pin it.</p>
+      </div>
+      <div class="outlook-host panel" id="outlook-host" hidden><p class="help">Opening Outlook…</p></div>
+      <div class="inbox panel" id="inbox-panel" hidden>
+        <ul id="mail-list" class="mail-list" aria-label="Messages"></ul>
+        <article id="mail-preview" class="mail-preview" aria-live="polite"></article>
+      </div>
+    </section>
+
+    <section id="view-whatsapp" class="view" hidden aria-labelledby="wa-title">
+      <header class="toolbar">
+        <div class="toolbar-group"><h1 id="wa-title" class="period-title">WhatsApp</h1></div>
+        <div class="toolbar-group"><button class="btn primary" id="open-wa">Open WhatsApp</button></div>
+      </header>
+      <div class="outlook-card panel" id="wa-card">
+        <div class="outlook-art" aria-hidden="true"></div>
+        <h2>WhatsApp, next to your schedule</h2>
+        <p class="help">WhatsApp Web opens in its own app window. The first time, scan the QR code with your phone (WhatsApp → Linked devices). After that it stays linked.</p>
+        <button class="btn primary big" id="open-wa-big">Open WhatsApp</button>
+      </div>
+      <div class="outlook-host panel" id="wa-host" hidden><p class="help">Opening WhatsApp…</p></div>
+    </section>
+
+    <section id="view-anghami" class="view" hidden aria-labelledby="ag-title">
+      <header class="toolbar">
+        <div class="toolbar-group"><h1 id="ag-title" class="period-title">Music</h1></div>
+        <div class="toolbar-group"><button class="btn" id="ag-open">Open Anghami in its own window</button></div>
+      </header>
+      <div class="ag-body">
+        <div class="player-wrap">
+          <div class="player" id="player" role="group" aria-label="Anghami mini player">
+            <img class="pl-fox" id="pl-fox" src="sprites/music/stage_open.png" alt="">
+            <canvas id="pl-canvas" aria-hidden="true"></canvas>
+            <img class="pl-knob" id="pl-knob" src="sprites/music/knob.png" alt="">
+            <button class="pl-btn pl-prev" id="pl-prev" aria-label="Previous song"><img src="sprites/music/btn_prev.png" alt=""></button>
+            <button class="pl-btn pl-play" id="pl-play" aria-label="Play"><img id="pl-play-img" src="sprites/music/btn_play.png" alt=""></button>
+            <button class="pl-btn pl-next" id="pl-next" aria-label="Next song"><img src="sprites/music/btn_next.png" alt=""></button>
+            <p class="sr-only" id="pl-live" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="outlook-host panel ag-host" id="ag-host" hidden><p class="help">Opening Anghami…</p></div>
+        <div class="outlook-card panel" id="ag-card">
+          <p class="help">Pick music in Anghami and Pixie shows and controls it here. Sign in to Anghami once in the window that opens; it stays signed in.</p>
+          <button class="btn primary" id="ag-open-big">Open Anghami</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-courses" class="view" hidden aria-labelledby="co-title">
+      <header class="toolbar">
+        <div class="toolbar-group"><h1 id="co-title" class="period-title">Courses</h1></div>
+        <div class="toolbar-group"><button class="btn primary" id="co-open">Open Moodle in its own window</button></div>
+      </header>
+      <div class="outlook-card panel" id="co-card">
+        <h2>Your Moodle courses</h2>
+        <p class="help" id="co-help">Opens your university's Moodle "My courses" page. Sign in once; it stays signed in.</p>
+        <button class="btn primary big" id="co-open-big">Open Moodle</button>
+      </div>
+      <div class="outlook-host panel" id="co-host" hidden><p class="help">Opening Moodle…</p></div>
+    </section>
+
+    <section id="view-focus" class="view settings" hidden aria-labelledby="focus-title">
+      <header class="toolbar"><h1 id="focus-title" class="period-title">Focus</h1></header>
+      <div class="settings-grid">
+        <section class="card focus-card" aria-labelledby="f-timer">
+          <h2 id="f-timer">Study timer</h2>
+          <p class="focus-phase" id="focus-phase">Ready when you are</p>
+          <div class="focus-clock" id="focus-clock" role="timer" aria-live="off">30:00</div>
+          <div class="row wrap focus-btns">
+            <button class="btn primary big" id="focus-start">Start studying</button>
+            <button class="btn" id="focus-pause" hidden>Pause</button>
+            <button class="btn" id="focus-skip" hidden>Skip</button>
+            <button class="btn ghost" id="focus-stop" hidden>Stop</button>
+          </div>
+          <div class="field focus-course"><label for="focus-course">Studying for (optional)</label>
+            <input id="focus-course" list="course-list" maxlength="60" placeholder="e.g. ECE212" autocomplete="off">
+            <datalist id="course-list"></datalist></div>
+          <div class="row wrap focus-len">
+            <div class="field"><label for="focus-study">Study (min)</label><input id="focus-study" type="number" min="1" max="240" value="30"></div>
+            <div class="field"><label for="focus-break">Break (min)</label><input id="focus-break" type="number" min="1" max="120" value="10"></div>
+          </div>
+          <p class="help" id="focus-week"></p>
+          <p class="help">It keeps running and notifies you even if you close Pixie to the tray.</p>
+        </section>
+
+        <section class="card test-card exam" aria-labelledby="f-addtest">
+          <h2 id="f-addtest">Add a test</h2>
+          <div class="field"><label for="test-quick">Type it</label>
+            <input id="test-quick" autocomplete="off" spellcheck="false" placeholder="e.g. ECE212 midterm thu 10am, or quiz mth214 15/12"></div>
+          <div class="pick-row" id="test-type" role="radiogroup" aria-label="Type of test">
+            <button type="button" class="pick" role="radio" aria-checked="false">Quiz</button>
+            <button type="button" class="pick" role="radio" aria-checked="true">Midterm</button>
+            <button type="button" class="pick" role="radio" aria-checked="false">Final</button>
+            <button type="button" class="pick" role="radio" aria-checked="false">Test</button>
+            <button type="button" class="pick" role="radio" aria-checked="false">Lab exam</button>
+          </div>
+          <div class="field"><span class="label" id="test-day-label">Day</span>
+            <div class="day-pick" id="test-days" role="radiogroup" aria-labelledby="test-day-label"></div></div>
+          <div class="test-row">
+            <div class="field"><label for="test-course">Course</label><input id="test-course" list="course-list" maxlength="60" autocomplete="off" placeholder="ECE212"></div>
+            <div class="field"><label for="test-date">Or any date</label><input type="date" id="test-date"></div>
+            <div class="field"><label for="test-time">Time <span class="opt">(optional)</span></label><input type="time" id="test-time"></div>
+          </div>
+          <div class="row"><input id="test-room" maxlength="60" autocomplete="off" placeholder="Room (optional)"><button type="button" class="btn primary" id="test-add">Add test</button></div>
+          <p class="msg" id="test-msg" role="status"></p>
+        </section>
+
+        <section class="card" aria-labelledby="f-exams">
+          <h2 id="f-exams">Exam countdown</h2>
+          <p class="help">Load your uni's exam timetable (.json) and enter your student ID. Pixie keeps only your exams.</p>
+          <div class="row wrap">
+            <input type="file" id="exam-file" accept=".json,application/json" class="sr-only">
+            <button class="btn" id="exam-pick">Choose .json file</button>
+            <span class="help" id="exam-file-name">No file chosen</span>
+          </div>
+          <form id="exam-form" class="row">
+            <label class="sr-only" for="exam-id">Student ID</label>
+            <input id="exam-id" inputmode="numeric" autocomplete="off" placeholder="Your student ID">
+            <button class="btn primary" type="submit">Show my exams</button>
+          </form>
+          <p class="msg" id="exam-msg" role="status"></p>
+          <ol class="exam-list" id="exam-list"></ol>
+        </section>
+
+        <section class="card history-card" aria-labelledby="f-history">
+          <div class="history-head">
+            <h2 id="f-history">Study history</h2>
+            <div class="row">
+              <button class="btn icon" id="hist-prev" aria-label="Previous week">‹</button>
+              <span class="hist-week" id="hist-week"></span>
+              <button class="btn icon" id="hist-next" aria-label="Next week">›</button>
+            </div>
+          </div>
+          <dl class="hist-stats" id="hist-stats"></dl>
+          <div class="hist-chart" id="hist-chart" role="img"></div>
+          <div class="hist-courses" id="hist-courses"></div>
+          <h3 class="hist-sub">Sessions</h3>
+          <ol class="hist-list" id="hist-list"></ol>
+        </section>
+      </div>
+    </section>
+
+    <section id="view-weather" class="view settings" hidden aria-labelledby="weather-title">
+      <header class="toolbar">
+        <div class="toolbar-group"><h1 id="weather-title" class="period-title">Weather</h1><span class="help" id="wx-place"></span></div>
+        <div class="toolbar-group">
+          <form id="wx-form" class="row">
+            <label class="sr-only" for="wx-city">City</label>
+            <input id="wx-city" autocomplete="off" placeholder="Your city, e.g. Giza">
+            <button class="btn" type="submit">Set city</button>
+          </form>
+          <button class="btn" id="wx-refresh">Refresh</button>
+        </div>
+      </header>
+      <p class="msg" id="wx-msg" role="status"></p>
+      <div id="wx-body" class="wx-body"></div>
+      <label class="toggle"><input type="checkbox" id="wx-alerts" checked=""><span>Notify me about rain, storms, strong wind, fog or extreme heat (checks every hour)</span></label>
+    </section>
+
+    <section id="view-settings" class="view settings" hidden aria-labelledby="settings-title">
+      <header class="toolbar"><h1 id="settings-title" class="period-title">Settings</h1></header>
+      <div class="settings-layout">
+        <nav class="settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+          <button type="button" role="tab" id="st-general" aria-controls="sp-general" aria-selected="true">General</button>
+          <button type="button" role="tab" id="st-tabs" aria-controls="sp-tabs" aria-selected="false" tabindex="-1">Tabs</button>
+          <button type="button" role="tab" id="st-calendar" aria-controls="sp-calendar" aria-selected="false" tabindex="-1">Calendar</button>
+          <button type="button" role="tab" id="st-apps" aria-controls="sp-apps" aria-selected="false" tabindex="-1">Web apps</button>
+          <button type="button" role="tab" id="st-look" aria-controls="sp-look" aria-selected="false" tabindex="-1">Appearance</button>
+          <button type="button" role="tab" id="st-fox" aria-controls="sp-fox" aria-selected="false" tabindex="-1">Fox mode</button>
+          <button type="button" role="tab" id="st-music" aria-controls="sp-music" aria-selected="false" tabindex="-1">Mini player</button>
+          <button type="button" role="tab" id="st-pets" aria-controls="sp-pets" aria-selected="false" tabindex="-1">Desktop pets</button>
+        </nav>
+        <div class="settings-panels">
+        <section class="settings-panel" role="tabpanel" id="sp-general" aria-labelledby="st-general">
+          <h2>General</h2>
+          <label class="toggle"><input type="checkbox" id="autostart"><span>Launch on Windows startup</span></label>
+          <label class="toggle"><input type="checkbox" id="close-to-tray"><span>Keep running in the tray when the window is closed</span></label>
+          <p class="help">With the tray option off, closing the window quits Pixie.</p>
+          <div class="row wrap">
+            <button class="btn" id="test-notify">Send a test notification</button>
+          </div>
+          <label class="toggle"><input type="checkbox" id="brief-on"><span>Morning briefing: one notification with today's classes, what's due and the weather</span></label>
+          <div class="row wrap brief-row"><label for="brief-time">at</label><input type="time" id="brief-time" value="08:00"><button class="btn" id="brief-test">Send one now</button></div>
+          <p class="help">Pixie checks Moodle every 30 minutes while it's running and notifies you about anything new, plus each deadline 24 hours before it's due.</p>
+          <p class="msg" id="notify-msg" role="status"></p>
+          <p class="help">Shortcuts: <kbd>N</kbd> new event · <kbd>T</kbd> today · <kbd>M</kbd> <kbd>W</kbd> <kbd>A</kbd> month / week / agenda · <kbd>G</kbd> go to date · <kbd>/</kbd> search · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>Esc</kbd> close dialog</p>
+        </section>
+        <section class="settings-panel" role="tabpanel" id="sp-tabs" aria-labelledby="st-tabs" hidden>
+          <h2>Tabs</h2>
+          <p class="help">Turn off the tabs you don't use. They disappear from the sidebar, and their app is closed. Turn them back on here any time.</p>
+          <div class="tab-toggles" id="tab-toggles">
+            <label class="toggle"><input type="checkbox" data-tab="calendar" checked><span>Calendar</span></label>
+            <label class="toggle"><input type="checkbox" data-tab="schedule" checked><span>Schedule</span></label>
+            <label class="toggle"><input type="checkbox" data-tab="inbox" checked><span>Inbox (Outlook)</span></label>
+            <label class="toggle"><input type="checkbox" data-tab="whatsapp" checked><span>WhatsApp</span></label>
+            <label class="toggle"><input type="checkbox" data-tab="anghami" checked><span>Music (Anghami)</span></label>
+            <label class="toggle"><input type="checkbox" data-tab="courses" checked><span>Courses (Moodle)</span></label>
+            <label class="toggle"><input type="checkbox" data-tab="focus" checked><span>Focus</span></label>
+            <label class="toggle"><input type="checkbox" data-tab="weather" checked><span>Weather</span></label>
+          </div>
+        </section>
+        <section class="settings-panel" role="tabpanel" id="sp-calendar" aria-labelledby="st-calendar" hidden>
+          <h2>Calendar</h2>
+          <h3>Moodle</h3>
+          <p class="help">In Moodle open <b>Calendar → Export calendar</b>, choose <b>All events</b> and <b>Recent and upcoming</b> (or a custom range), then copy the calendar URL and paste it here. It is stored in Windows Credential Manager.</p>
+          <form id="moodle-form" class="row">
+            <label class="sr-only" for="moodle-url">Moodle export URL</label>
+            <input id="moodle-url" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the export URL">
+            <button class="btn primary" type="submit" id="moodle-save">Test &amp; sync now</button>
+          </form>
+          <dl class="stats" id="moodle-stats"></dl>
+          <p class="msg" id="moodle-msg" role="status"></p>
+          <h3>Week &amp; reminders</h3>
+          <div class="field"><label for="class-reminder">Remind me before classes</label>
+            <select id="class-reminder"><option value="0">Off</option><option value="5">5 min before</option><option value="10">10 min before</option><option value="15">15 min before</option><option value="30">30 min before</option><option value="60">1 hour before</option></select></div>
+          <div class="field"><label for="week-start">Week starts on</label>
+            <select id="week-start"><option value="1">Monday</option><option value="0">Sunday</option></select></div>
+          <label class="toggle"><input type="checkbox" id="hide-weekends"><span>Hide weekends in Week view</span></label>
+          <h3>Colours</h3>
+          <div class="color-row">
+            <span class="color-dot class" aria-hidden="true"></span>
+            <label for="class-color-mode">Classes</label>
+            <select id="class-color-mode"><option value="theme">Match theme</option><option value="custom">Solid colour</option></select>
+            <input type="color" id="class-color" value="#3b82f6" aria-label="Class colour" hidden>
+          </div>
+          <div class="color-row">
+            <span class="color-dot due" aria-hidden="true"></span>
+            <label for="due-color-mode">Assignments</label>
+            <select id="due-color-mode"><option value="theme">Match theme</option><option value="custom">Solid colour</option></select>
+            <input type="color" id="due-color" value="#ef4444" aria-label="Assignment colour" hidden>
+          </div>
+          <div class="color-row">
+            <span class="color-dot exam" aria-hidden="true"></span>
+            <label for="exam-color-mode">Tests &amp; exams</label>
+            <select id="exam-color-mode"><option value="theme">Match theme</option><option value="custom">Solid colour</option></select>
+            <input type="color" id="exam-color" value="#e11d48" aria-label="Test and exam colour" hidden>
+          </div>
+        </section>
+        <section class="settings-panel" role="tabpanel" id="sp-apps" aria-labelledby="st-apps" hidden>
+          <h2>Web apps</h2>
+          <p class="help">The <b>Inbox</b> tab opens Outlook. If an Outlook window is already open, Pixie brings it forward instead of opening another.</p>
+          <label class="toggle"><input type="checkbox" id="outlook-embed"><span>Show Outlook inside Pixie (docks the Outlook window into the Inbox tab)</span></label>
+          <label class="toggle"><input type="checkbox" id="wa-embed"><span>Show WhatsApp inside Pixie (docks it into the WhatsApp tab)</span></label>
+          <label class="toggle"><input type="checkbox" id="co-embed"><span>Show Moodle inside Pixie (Courses tab)</span></label>
+          <label class="toggle"><input type="checkbox" id="ag-embed"><span>Show Anghami inside Pixie (it keeps playing when you switch tabs)</span></label>
+
+          <div class="field"><label for="web-leave">When I leave the Inbox or WhatsApp tab</label>
+            <select id="web-leave">
+              <option value="hide">Hide it (keeps running, new-message alerts still work)</option>
+              <option value="close">Close it completely (frees memory)</option>
+              <option value="keep">Leave its window open</option>
+            </select></div>
+          <p class="help">Shown inside Pixie, they always hide when you switch tabs. Tray → <b>Close Outlook and WhatsApp</b> closes both at any time.</p>
+          <details class="advanced">
+          <summary>Email preview list (only after your uni IT approves the app)</summary>
+          <p class="help">Needs a free Azure app registration. Steps are in <code>docs/azure-setup.md</code>.</p>
+          <div class="field"><label for="ms-client">Client ID</label><input id="ms-client" spellcheck="false" autocomplete="off"></div>
+          <div class="field"><label for="ms-tenant">Tenant ID</label><input id="ms-tenant" spellcheck="false" autocomplete="off" placeholder="organizations"></div>
+          <p class="account" id="ms-account"></p>
+          <div class="row wrap">
+            <button class="btn primary" id="ms-signin">Sign in with Microsoft</button>
+            <button class="btn" id="ms-device">Use a device code instead</button>
+            <button class="btn" id="ms-signout">Sign out</button>
+          </div>
+          <p class="msg" id="ms-msg" role="status"></p>
+          </details>
+        </section>
+        <section class="settings-panel" role="tabpanel" id="sp-look" aria-labelledby="st-look" hidden>
+          <h2>Appearance</h2>
+          <div class="themes" role="radiogroup" aria-label="Theme">
+            <button class="theme-card" role="radio" data-set-theme="pumpkin" aria-checked="false">
+              <span class="swatch sw-pumpkin" aria-hidden="true"><i></i><i></i><i></i></span>Pumpkin Harvest
+            </button>
+            <button class="theme-card" role="radio" data-set-theme="glass" aria-checked="false">
+              <span class="swatch sw-glass" aria-hidden="true"><i></i><i></i><i></i></span>Liquid Glass
+            </button>
+            <button class="theme-card" role="radio" data-set-theme="slate" aria-checked="false">
+              <span class="swatch sw-slate" aria-hidden="true"><i></i><i></i><i></i></span>Minimal Slate
+            </button>
+          </div>
+          <label class="toggle"><input type="checkbox" id="reduce-transparency"><span>Reduce transparency</span></label>
+          <div class="slider-row" id="glass-tint-row">
+            <label for="glass-tint">Glass tint</label>
+            <span class="slider-end">Lighter</span>
+            <input type="range" id="glass-tint" min="-60" max="85" step="5" value="0">
+            <span class="slider-end">Darker</span>
+          </div>
+          <label class="toggle"><input type="checkbox" id="borderless"><span>Borderless window (hide the Windows title bar)</span></label>
+        </section>
+        <section class="settings-panel" role="tabpanel" id="sp-fox" aria-labelledby="st-fox" hidden>
+          <h2>Fox mode</h2>
+          <label class="toggle fox-toggle"><input type="checkbox" id="fox-mode"><span>Fox mode</span><span class="fox-toggle-icon" aria-hidden="true"></span></label>
+          <label class="toggle sub fox-only"><input type="checkbox" id="fox-cursor"><span>Paw-print mouse cursor</span></label>
+          <label class="toggle sub fox-only"><input type="checkbox" id="fox-leaves"><span>Falling leaves</span></label>
+          <label class="toggle sub fox-only"><input type="checkbox" id="fox-paws"><span>Paw prints (background and running trails)</span></label>
+          <p class="help">Pixel foxes everywhere: a mascot that cheers you on, foxes running past, paw prints and napping foxes. Psst: type "fox" anywhere.</p>
+        </section>
+        <section class="settings-panel" role="tabpanel" id="sp-music" aria-labelledby="st-music" hidden>
+          <h2>Mini player</h2>
+          <p class="help">Shows what's playing in Anghami in a small pixel player. Normally it sits in Pixie's bottom-right corner (above Outlook and WhatsApp too) on every tab except Music.</p>
+          <label class="toggle"><input type="checkbox" id="mini-desktop"><span>Keep it on my desktop (always on top, drag it anywhere, stays when Pixie is minimized)</span></label>
+          <div class="slider-row"><label for="mini-scale">Size</label><span class="slider-end">Small</span>
+            <input type="range" id="mini-scale" min="1" max="4" step="0.5" value="2"><span class="slider-end">Large</span><output id="mini-scale-out">2x</output></div>
+          <div class="field"><label for="music-stage">Shows</label>
+            <select id="music-stage"><option value="pixie">Pixie with headphones</option><option value="cover">The album cover</option></select></div>
+          <div class="field"><label for="mini-theme">Style</label>
+            <select id="mini-theme">
+              <option value="fox">Fox: pointed ears, tail stripe</option>
+              <option value="fennec">Fennec: big ears</option>
+              <option value="kit">Kit: round ears, paw prints</option>
+              <option value="ninetails">Nine tails: three tail stripes</option>
+              <option value="minimal">Minimal: no ears, thin lines</option>
+            </select></div>
+          <div class="row wrap mini-colors">
+            <label class="color-pick">Body <input type="color" id="mini-body" value="#201c1a"></label>
+            <label class="color-pick">Accent <input type="color" id="mini-accent" value="#e66e28"></label>
+            <button class="btn" id="mini-reset">Reset colours</button>
+          </div>
+        </section>
+        <section class="settings-panel" role="tabpanel" id="sp-pets" aria-labelledby="st-pets" hidden>
+          <h2>Desktop pets</h2>
+          <p class="help">Tiny foxes that wander around Pixie and sit on the mini player. Pick one up and drop it anywhere; click one to say hi.</p>
+          <label class="toggle"><input type="checkbox" id="pets-on"><span>Show desktop pets</span></label>
+          <fieldset class="pet-chars"><legend>Who lives here</legend>
+            <label><input type="checkbox" value="pixie"> Pixie</label>
+            <label><input type="checkbox" value="snow"> Snow</label>
+            <label><input type="checkbox" value="ember"> Ember</label>
+            <label><input type="checkbox" value="fennec"> Fennec</label>
+            <label><input type="checkbox" value="midnight"> Midnight</label>
+          </fieldset>
+          <div class="slider-row"><label for="pets-scale">Size</label><span class="slider-end">Small</span>
+            <input type="range" id="pets-scale" min="1" max="4" step="0.5" value="2"><span class="slider-end">Large</span><output id="pets-scale-out">2x</output></div>
+          <div class="field"><label for="pets-activity">Mood</label>
+            <select id="pets-activity"><option value="calm">Calm: lots of naps and reading</option><option value="normal">Playful</option><option value="goofy">Goofy: rolls, dances, zoomies</option></select></div>
+          <div class="field"><label for="pets-where">Where they live</label>
+            <select id="pets-where">
+              <option value="both">In Pixie and on top of the mini player</option>
+              <option value="mini">Only on the mini player</option>
+              <option value="app">Only in Pixie</option>
+            </select></div>
+          <label class="toggle"><input type="checkbox" id="pets-focus"><span>Study with me: they sit at a desk while the Focus timer runs, and have a coffee on breaks</span></label>
+        </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="event-dialog" aria-labelledby="ev-heading">
+    <form id="event-form">
+      <h2 id="ev-heading">New event</h2>
+      <p class="ev-meta" id="ev-meta"></p>
+      <div class="field quick" id="ev-quick-wrap"><label for="ev-quick">Quick add</label>
+        <input id="ev-quick" autocomplete="off" spellcheck="false" placeholder="Type it: ECE212 quiz fri 2pm, or report due tomorrow 11pm">
+        <p class="help small" id="ev-quick-hint">Fills in the fields below as you type. Press Enter to save.</p></div>
+      <div class="field"><label for="ev-title">Title</label><input id="ev-title" required maxlength="200"></div>
+      <div class="field"><label for="ev-course">Course</label><input id="ev-course" maxlength="80"></div>
+      <div class="row">
+        <div class="field"><label for="ev-date">Date</label><input id="ev-date" type="date" required></div>
+        <div class="field"><label for="ev-start">Start / due</label><input id="ev-start" type="time"></div>
+        <div class="field"><label for="ev-end">End <span class="opt">(blank = deadline)</span></label><input id="ev-end" type="time"></div>
+      </div>
+      <div class="row wrap">
+        <label class="toggle"><input type="checkbox" id="ev-allday"><span>All day</span></label>
+        <label class="toggle" id="ev-done-wrap"><input type="checkbox" id="ev-done"><span>Done</span></label>
+        <div class="field repeat" id="ev-repeat-wrap"><label for="ev-repeat">Repeat weekly</label>
+          <select id="ev-repeat"><option value="1">Doesn't repeat</option><option value="4">4 weeks</option><option value="8">8 weeks</option><option value="12">12 weeks</option><option value="14">14 weeks (semester)</option></select>
+        </div>
+      </div>
+      <div class="field"><label for="ev-desc">Notes</label><textarea id="ev-desc" rows="3"></textarea></div>
+      <div class="field" id="ev-check-wrap" hidden><label for="ev-check-new">Checklist <span class="opt" id="ev-check-count"></span></label>
+        <ul class="checklist" id="ev-checklist"></ul>
+        <div class="row"><input id="ev-check-new" maxlength="200" autocomplete="off" placeholder="Add a step, e.g. research, draft, submit"><button type="button" class="btn" id="ev-check-add">Add</button></div></div>
+      <p class="msg error" id="ev-error" role="alert"></p>
+      <div class="confirm" id="ev-confirm" hidden>
+        <p id="ev-confirm-text"></p>
+        <div class="row"><button type="button" class="btn danger" id="ev-confirm-yes">Delete</button><button type="button" class="btn danger" id="ev-confirm-all" hidden>All weeks</button><button type="button" class="btn" id="ev-confirm-no">Keep it</button></div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn danger ghost" id="ev-delete">Delete</button>
+        <button type="button" class="btn ghost" id="ev-dup" title="Copy this event to a new one">Duplicate</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="ev-cancel">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="day-dialog" aria-labelledby="day-heading">
+    <h2 id="day-heading"></h2>
+    <div id="day-list" class="day-list"></div>
+    <div class="dialog-actions">
+      <button class="btn" id="day-add">+ Add event</button>
+      <span class="spacer"></span>
+      <button class="btn" id="day-close">Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="device-dialog" aria-labelledby="dc-heading">
+    <h2 id="dc-heading">Sign in with a code</h2>
+    <p>Open the sign-in page and enter this code. Pixie finishes automatically.</p>
+    <p class="device-code" id="dc-code"></p>
+    <div class="dialog-actions">
+      <button class="btn primary" id="dc-open">Open sign-in page</button>
+      <span class="spacer"></span>
+      <button class="btn" id="dc-close">Cancel</button>
+    </div>
+  </dialog>
+</body>
+</html>
