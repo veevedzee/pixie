@@ -4,8 +4,17 @@ A local-first Windows desktop app for uni life. Moodle deadlines, your timetable
 
 Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML, CSS and JavaScript. No account, no server, no tracking: your data stays in one file on your PC.
 
-<!-- Add screenshots: save them in docs/screenshots/ and link them here, e.g.
-![Calendar](docs/screenshots/calendar.png) -->
+[![Pixie in 20 seconds (click for the video with sound)](docs/pixie-demo.gif)](docs/pixie-demo.mp4)
+
+![Pixie's month calendar with Moodle deadlines, classes and the Up next list](docs/screenshots/calendar.png)
+
+| Weekly schedule | Focus: study timer, tests and history |
+|---|---|
+| ![Week schedule](docs/screenshots/schedule.png) | ![Focus tab](docs/screenshots/focus.png) |
+
+![Settings, Tabs section: turn off the tabs you don't use](docs/screenshots/settings.png)
+
+<sub>Screenshots use made-up courses and events.</sub>
 
 ## Features
 
@@ -82,3 +91,5 @@ tests/fixtures/       sample Moodle calendar
 ## Licence
 
 [MIT](LICENSE). Pixie is not affiliated with Moodle, Microsoft, WhatsApp or Anghami.
+
+Demo video music: "Happy Beats / Business Moves Vol. 9" by Sascha Ende ([ende.app](https://ende.app/en)), CC BY 4.0.
