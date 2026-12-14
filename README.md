@@ -1,4 +1,6 @@
-﻿# Pixie
+﻿<p align="center"><img src="docs/banner.png" alt="Pixie: your uni life in one window. Five pixel foxes study, read, nap and drink coffee under a crescent moon." width="100%"></p>
+
+# Pixie
 
 A local-first Windows desktop app for uni life. Moodle deadlines, your timetable, a study timer, Outlook, WhatsApp and music, all in one window, with a pixel-art fox for company.
 
@@ -84,7 +86,7 @@ src-tauri/src/
   focus.rs            study timer and history
   weather.rs          weather and alerts
   outlook.rs          Microsoft Graph sign-in (optional)
-docs/                 Azure setup and the scripts that draw the pixel art
+docs/                 Azure setup, banner.py and the scripts that draw the pixel art
 tests/fixtures/       sample Moodle calendar
 ```
 
