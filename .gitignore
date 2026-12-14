@@ -16,3 +16,4 @@ docs/screenshot.png
 *.db-journal
 .env
 .impeccable.md
+_site/

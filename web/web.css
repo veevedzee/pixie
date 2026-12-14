@@ -1,0 +1,38 @@
+/* Pixie web demo: hide what only the Windows app can do. */
+[data-borderless] .titlebar, .titlebar { display: none !important; }
+
+/* tabs that dock desktop apps (Outlook, WhatsApp, Anghami, Moodle) */
+.rail-btn:is([data-view="inbox"], [data-view="whatsapp"], [data-view="anghami"], [data-view="courses"]),
+#tab-toggles label:has(:is([data-tab="inbox"], [data-tab="whatsapp"], [data-tab="anghami"], [data-tab="courses"])) { display: none !important; }
+
+/* settings that need Windows */
+#st-apps, #st-music, #sp-apps, #sp-music,
+label.toggle:has(#autostart), label.toggle:has(#close-to-tray), label.toggle:has(#close-to-tray) + .help,
+label.toggle:has(#borderless), label.toggle:has(#brief-on), .brief-row,
+.field:has(#pets-where), #sync-line,
+#sp-calendar > h3:first-of-type, #sp-calendar > h3:first-of-type + .help, #moodle-form, #moodle-stats, #moodle-msg { display: none !important; }
+
+/* "this is a demo" notice */
+.web-demo {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 50;
+  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+  padding: 8px 10px 8px 16px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text); font-size: var(--fs-sm);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.web-demo b { color: var(--accent-text); }
+.web-demo a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
+.web-demo button { border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; padding: 4px 8px; border-radius: 999px; }
+.web-demo button:hover { color: var(--text); background: var(--surface-3); }
+.web-demo button:focus-visible, .web-demo a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.web-note { margin: 0; padding: 12px 14px; border-radius: var(--radius); background: var(--surface-2); color: var(--muted); font-size: var(--fs-sm); }
+.web-note b { color: var(--text); }
+
+/* phones: the rail becomes a bottom bar */
+@media (max-width: 700px) {
+  body { grid-template-columns: 1fr !important; grid-template-rows: minmax(0, 1fr) auto !important; }
+  .rail { grid-row: 2 !important; grid-column: 1 !important; flex-direction: row !important; justify-content: space-around; height: auto !important; padding: 4px !important; overflow-x: auto; border-right: 0 !important; border-top: 1px solid var(--border); }
+  .rail .logo, .fox-mascot { display: none !important; }
+  main { grid-row: 1 !important; grid-column: 1 !important; }
+  .web-demo { bottom: 76px; border-radius: 14px; width: calc(100vw - 24px); }
+}

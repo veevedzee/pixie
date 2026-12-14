@@ -33,6 +33,12 @@ Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML, CSS and JavaScrip
 - Turn off any tab you don't use in **Settings → Tabs**.
 - Lives in the system tray and can start with Windows.
 
+## Try it in your browser
+
+**[Open the web demo](https://veevedzee.github.io/pixie/)**: calendar, schedule, quick add, checklists, study timer and history, test countdowns, weather, themes, Fox mode and pets, on a computer or phone.
+
+It's a demo. Your events are saved only in that browser (no account, nothing uploaded), and it starts with a made-up example week. Moodle sync, Outlook, WhatsApp, Anghami, the mini player, the tray and Windows notifications are only in the Windows app. The web demo is built from the same `src/` frontend by `web/build.py`, with `web/backend.js` standing in for the Rust backend.
+
 ## Install
 
 Download `Pixie-setup.exe` from the [Releases](../../releases) page and run it.
