@@ -6,7 +6,7 @@
   const M = window.PET_META;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FPS = { idle: 2, walk: 8, run: 12, sit: 1.5, sleep: 1, rest: 1, read: 0.8, study: 2.5, coffee: 1.2, jump: 6, dangle: 5, roll: 10, dance: 4, wave: 4, sneeze: 2, stretch: 1.2 };
-  const FEET = 30; // sprite row where the paws touch the ground
+  const FEET = M.feet ?? 30; // sprite row where the paws touch the ground
   const ROWS = Object.keys(M.anims).length;
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (weights) => {
@@ -24,7 +24,8 @@
     const pets = [];
     let raf = 0, last = 0, platCache = [], platAt = 0;
     const s = () => opts.scale;
-    const size = () => M.cell * s();
+    // the Size setting means the same on-screen size whatever the sprite resolution (32 px per step)
+    const size = () => 32 * s();
 
     function make(char, x) {
       const el = document.createElement('div');

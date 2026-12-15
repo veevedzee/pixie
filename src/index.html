@@ -11,6 +11,8 @@
   <script src="pets-meta.js" defer></script>
   <script src="pets.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="grades.js" defer></script>
+  <script src="welcome.js" defer></script>
   <script src="fox.js" defer></script>
 </head>
 <body>
@@ -51,6 +53,10 @@
     <button class="rail-btn" data-view="focus">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.8h5M12 2.8v2.7"/></svg>
       <span>Focus</span>
+    </button>
+    <button class="rail-btn" data-view="grades">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
+      <span>Grades</span>
     </button>
     <button class="rail-btn" data-view="weather">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M9 2.5v1.5M2.5 9H4M4.4 4.4l1 1M13.6 4.4l-1 1"/><path d="M8 20h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.5 1.5A2.8 2.8 0 0 0 8 20z"/></svg>
@@ -212,7 +218,12 @@
             <div class="field"><label for="focus-study">Study (min)</label><input id="focus-study" type="number" min="1" max="240" value="30"></div>
             <div class="field"><label for="focus-break">Break (min)</label><input id="focus-break" type="number" min="1" max="120" value="10"></div>
           </div>
-          <p class="help" id="focus-week"></p>
+          <div class="study-goal">
+            <div class="goal-head"><span class="help" id="focus-week"></span>
+              <label class="goal-input" for="study-goal">Goal <input id="study-goal" type="number" min="1" max="80" step="1" value="10"> h a week</label></div>
+            <div class="goal-bar" id="goal-bar" role="progressbar" aria-label="Weekly study goal" aria-valuemin="0" aria-valuemax="100"><span id="goal-fill"></span></div>
+          </div>
+          <p class="suggest" id="focus-suggest" hidden><span id="suggest-text"></span><button class="btn" type="button" id="suggest-go">Study this</button></p>
           <p class="help">It keeps running and notifies you even if you close Pixie to the tray.</p>
         </section>
 
@@ -273,6 +284,34 @@
       </div>
     </section>
 
+    <section id="view-grades" class="view settings" hidden aria-labelledby="grades-title">
+      <header class="toolbar">
+        <div class="toolbar-group"><h1 id="grades-title" class="period-title">Grades</h1><span class="gpa" id="gpa" aria-live="polite"></span></div>
+      </header>
+      <div class="grades-layout">
+        <section class="card" aria-labelledby="g-courses">
+          <h2 id="g-courses">Courses</h2>
+          <p class="help">Add each course and its marks as you get them. Weights are the % each piece counts for. Pixie works out where you stand and what you need on what's left.</p>
+          <form class="row wrap" id="course-add">
+            <div class="field"><label for="course-code">Course</label><input id="course-code" list="course-list" maxlength="40" placeholder="ECE212" autocomplete="off" required></div>
+            <div class="field"><label for="course-credits">Credits</label><input id="course-credits" type="number" min="0" max="12" step="0.5" value="3" required></div>
+            <button class="btn primary" type="submit">Add course</button>
+          </form>
+          <div id="course-list-grades" class="course-cards"></div>
+        </section>
+        <section class="card" aria-labelledby="g-att">
+          <h2 id="g-att">Attendance</h2>
+          <div class="row wrap att-limit"><label for="absence-limit">Most absences allowed</label>
+            <select id="absence-limit"><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option></select>
+            <span class="help">of each course's classes</span></div>
+          <h3 class="sub-h">Mark your classes</h3>
+          <ul class="att-todo" id="att-todo"></ul>
+          <h3 class="sub-h">By course</h3>
+          <div id="att-summary"></div>
+        </section>
+      </div>
+    </section>
+
     <section id="view-weather" class="view settings" hidden aria-labelledby="weather-title">
       <header class="toolbar">
         <div class="toolbar-group"><h1 id="weather-title" class="period-title">Weather</h1><span class="help" id="wx-place"></span></div>
@@ -316,12 +355,13 @@
           <div class="row wrap brief-row"><label for="brief-time">at</label><input type="time" id="brief-time" value="08:00"><button class="btn" id="brief-test">Send one now</button></div>
           <p class="help desktop-only">Pixie checks Moodle every 30 minutes while it's running and notifies you about anything new, plus each deadline 24 hours before it's due.</p>
           <p class="msg" id="notify-msg" role="status"></p>
-          <p class="help">Shortcuts: <kbd>N</kbd> new event · <kbd>T</kbd> today · <kbd>M</kbd> <kbd>W</kbd> <kbd>A</kbd> month / week / agenda · <kbd>G</kbd> go to date · <kbd>/</kbd> search · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>Esc</kbd> close dialog</p>
+          <p class="help">Shortcuts: <kbd>N</kbd> new event · <kbd>T</kbd> today · <kbd>M</kbd> <kbd>W</kbd> <kbd>A</kbd> month / week / agenda · <kbd>G</kbd> go to date · <kbd>/</kbd> search · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>Esc</kbd> close dialog · <kbd>1</kbd>–<kbd>9</kbd> switch tabs</p>
           <h3>Backup</h3>
           <p class="help">One file with your events, checklists, study history and settings. Your Moodle link and sign-ins aren't included.<span class="desktop-only"> Pixie also keeps its own weekly backups.</span></p>
           <div class="row wrap">
             <button class="btn" id="backup-save">Save a backup</button>
             <button class="btn" id="backup-load">Restore from a backup…</button>
+            <button class="btn" id="welcome-again">Show the welcome again</button>
             <input type="file" id="backup-file" accept=".json,application/json" hidden>
           </div>
           <div class="restore-confirm" id="restore-confirm" role="alertdialog" aria-labelledby="restore-q" hidden>
@@ -347,6 +387,7 @@
             <label class="toggle"><input type="checkbox" data-tab="anghami" checked><span>Music (Anghami)</span></label>
             <label class="toggle"><input type="checkbox" data-tab="courses" checked><span>Courses (Moodle)</span></label>
             <label class="toggle"><input type="checkbox" data-tab="focus" checked><span>Focus</span></label>
+            <label class="toggle"><input type="checkbox" data-tab="grades" checked><span>Grades &amp; attendance</span></label>
             <label class="toggle"><input type="checkbox" data-tab="weather" checked><span>Weather</span></label>
           </div>
         </section>
@@ -500,6 +541,37 @@
       <button class="btn" id="update-later">Later</button>
     </div>
   </main>
+
+  <dialog id="welcome" class="welcome" aria-labelledby="wel-title">
+    <div class="wel-steps" aria-hidden="true"><i></i><i></i><i></i></div>
+    <section class="wel-step" data-step="0">
+      <img class="wel-fox" src="sprites/mascot/sit.png" alt="" width="96" height="96">
+      <h2 id="wel-title">Hi, I'm Pixie</h2>
+      <p>Your uni life in one window: deadlines, classes, a study timer and your grades. Three quick steps to set things up.</p>
+      <div class="wel-moodle desktop-only">
+        <label for="wel-moodle-url">Your Moodle calendar link <span class="opt">(optional)</span></label>
+        <p class="help">In Moodle open <b>Calendar → Export calendar</b>, choose <b>All events</b> and <b>Recent and upcoming</b>, then copy the link.</p>
+        <div class="row"><input id="wel-moodle-url" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the export link"><button class="btn" type="button" id="wel-moodle-go">Connect</button></div>
+        <p class="msg" id="wel-moodle-msg" role="status"></p>
+      </div>
+    </section>
+    <section class="wel-step" data-step="1" hidden>
+      <h2>Which tabs do you want?</h2>
+      <p>Turn off the ones you won't use. You can change this any time in Settings → Tabs.</p>
+      <div class="wel-tabs" id="wel-tabs"></div>
+    </section>
+    <section class="wel-step" data-step="2" hidden>
+      <h2>Make it yours</h2>
+      <div class="themes" id="wel-themes" role="radiogroup" aria-label="Theme"></div>
+      <label class="toggle"><input type="checkbox" id="wel-fox"><span>Fox mode: Pixie and friends live in the app, with pixel foxes and paw prints</span></label>
+    </section>
+    <div class="row wel-nav">
+      <button class="btn" type="button" id="wel-back">Back</button>
+      <span class="spacer"></span>
+      <button class="btn" type="button" id="wel-skip">Skip</button>
+      <button class="btn primary" type="button" id="wel-next">Next</button>
+    </div>
+  </dialog>
 
   <dialog id="event-dialog" aria-labelledby="ev-heading">
     <form id="event-form">

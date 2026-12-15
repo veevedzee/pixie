@@ -58,17 +58,18 @@ text('YOUR UNI LIFE IN ONE WINDOW', 22, 60, 1, '#fb923c')
 
 # the pets (sprite sheets from docs/pets.py), one doing each thing, sitting on the ground
 ROW = {'study': 7, 'read': 6, 'sleep': 4, 'coffee': 8, 'wave': 13}
-def pet(name, anim, x, scale=2, frame=0):
+C = 48  # pet sprite cell size (docs/pets.py)
+def pet(name, anim, x, scale=1, frame=0):
     sheet = Image.open(os.path.join(SRC, 'sprites', 'pets', f'{name}.png')).convert('RGBA')
-    cell = sheet.crop((frame * 32, ROW[anim] * 32, frame * 32 + 32, ROW[anim] * 32 + 32))
+    cell = sheet.crop((frame * C, ROW[anim] * C, frame * C + C, ROW[anim] * C + C))
     bbox = cell.getbbox()
-    cell = cell.resize((32 * scale, 32 * scale), Image.NEAREST)
+    cell = cell.resize((C * scale, C * scale), Image.NEAREST)
     bottom = (bbox[3] if bbox else 32) * scale
     im.alpha_composite(cell, (x, 139 - bottom))
-pet('midnight', 'wave', 6)
+pet('midnight', 'wave', 14)
 pet('snow', 'sleep', 62)
-pet('ember', 'read', 118)
-pet('pixie', 'study', 172, scale=3)
+pet('ember', 'read', 108)
+pet('pixie', 'study', 160, scale=2)
 pet('fennec', 'coffee', 262)
 
 im.resize((W * S, H * S), Image.NEAREST).convert('RGB').save(os.path.join(HERE, 'banner.png'))

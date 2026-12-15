@@ -60,6 +60,7 @@ function shortCourse(c) {
   const kind = (c.match(/-(LECT|TUT|LAB|SEM)-/) || [])[1];
   return code.length < c.length ? `${code}${kind ? ' ' + KINDS[kind] : ''}` : c;
 }
+window.PixieEvents = (args) => listEvents(args); // used by grades.js
 async function listEvents(args) {
   const evs = await invoke('list_events', args);
   for (const ev of evs) {
@@ -87,6 +88,7 @@ function showView(v) {
   if (v === 'anghami') loadAnghami();
   if (v === 'courses') loadCourses();
   if (v === 'weather') loadWeather();
+  if (v === 'grades') window.loadGrades?.();
   if (v === 'settings') loadSettings();
   if (v === 'schedule') loadSchedule();
 }
@@ -146,6 +148,7 @@ const isDeadline = (ev) => !ev.all_day && ev.start_time === ev.end_time;
 // "final project/report" style deadlines are not tests.
 const isExam = (ev) => /\b(exams?|midterms?|mid-terms?|finals?|quiz(zes)?|tests?|lab exam)\b/i.test(ev.title) && !/\b(project|report|assignment|submission|homework|hw)\b/i.test(ev.title);
 const kind = (ev) => (isExam(ev) ? 'exam' : isDeadline(ev) ? 'due' : ev.all_day ? 'allday' : 'class');
+window.PixieKind = kind; // used by grades.js (attendance)
 const timeLabel = (ev) => (ev.all_day ? 'All day' : isDeadline(ev) ? `Due ${fmtTime(ev.start_time)}` : fmtTime(ev.start_time));
 const srcLabel = (ev) => (ev.source === 'moodle' ? 'Moodle' : 'Mine');
 
@@ -513,6 +516,10 @@ document.addEventListener('keydown', (e) => {
   else if (k.length === 1 && 'mwaMWA'.includes(k)) { showView('calendar'); setMode({ m: 'month', w: 'week', a: 'agenda' }[k.toLowerCase()]); }
   else if (k === 'g' || k === 'G') { showView('calendar'); gotoDate(); }
   else if (k === '/') { e.preventDefault(); showView('calendar'); $('#search').focus(); }
+  else if (/^[1-9]$/.test(k)) { // 1-9: the tabs in sidebar order (hidden tabs skipped)
+    const tabs = [...document.querySelectorAll('.rail-btn')].filter((b) => b.offsetParent !== null);
+    tabs[+k - 1]?.click();
+  }
   else if (k === 'ArrowLeft') { if (state.view === 'schedule') moveWeek(-1); else if (state.view === 'calendar') move(-1); }
   else if (k === 'ArrowRight') { if (state.view === 'schedule') moveWeek(1); else if (state.view === 'calendar') move(1); }
 });
@@ -812,8 +819,8 @@ $('#search').addEventListener('keydown', async (e) => {
   if (e.key !== 'Enter') return;
   const raw = e.target.value.trim(), q = raw.toLowerCase();
   if (!q) return;
-  const now = Date.now() / 1000, year = 365 * 86400;
-  const all = await listEvents({ from: Math.floor(now - year), to: Math.floor(now + year) }).catch(() => []);
+  const now = Date.now() / 1000;
+  const all = await listEvents({ from: 0, to: Math.floor(now + 5 * 365 * 86400) }).catch(() => []); // everything you have
   const hits = all.filter((ev) => `${ev.name} ${ev.title} ${ev.course} ${ev.description || ''}`.toLowerCase().includes(q))
     .sort((a, b) => Math.abs(a.start_time - now) - Math.abs(b.start_time - now)).slice(0, 50)
     .sort((a, b) => a.start_time - b.start_time);
@@ -998,10 +1005,15 @@ function renderFocus() {
   $('#focus-study').value = focus.study; $('#focus-break').value = focus.brk;
   const wm = focus.week_min;
   $('#focus-week').textContent = wm ? `Studied this week: ${Math.floor(wm / 60) ? Math.floor(wm / 60) + ' h ' : ''}${wm % 60} min` : 'Finish a study block to start your weekly total.';
+  const pct = Math.min(100, Math.round(wm / 60 / studyGoal * 100));
+  $('#goal-fill').style.width = `${pct}%`;
+  $('#goal-bar').setAttribute('aria-valuenow', pct);
+  $('#goal-bar').classList.toggle('done', pct >= 100);
   if (state.view === 'focus' && running) document.title = `${mmss(left)} · Pixie`; else document.title = 'Pixie';
 }
 async function loadFocus() {
   focus = await invoke('focus_get').catch(() => null);
+  suggestStudy();
   loadCalExams();
   loadHistory();
   renderFocus();
@@ -1020,6 +1032,36 @@ $('#focus-skip').addEventListener('click', () => focusDo('skip'));
 $('#focus-stop').addEventListener('click', () => focusDo('stop'));
 for (const id of ['#focus-study', '#focus-break']) $(id).addEventListener('change', () => focusDo('settings'));
 listen('focus', loadFocus).catch(() => {});
+
+/* ---------- weekly study goal + what to study next ---------- */
+let studyGoal = 10;
+invoke('get_setting', { key: 'study_goal_h' }).then((v) => { if (+v > 0) { studyGoal = +v; $('#study-goal').value = v; renderFocus(); } }).catch(() => {});
+$('#study-goal').addEventListener('change', (e) => {
+  studyGoal = Math.min(80, Math.max(1, Math.round(+e.target.value) || 10));
+  e.target.value = studyGoal;
+  invoke('set_setting', { key: 'study_goal_h', value: String(studyGoal) }).catch(() => {});
+  renderFocus();
+});
+// The nearest test or deadline in the next two weeks, so you know what to study.
+async function suggestStudy() {
+  const now = Math.floor(Date.now() / 1000);
+  const evs = await listEvents({ from: now, to: now + 14 * 86400 }).catch(() => []);
+  const next = evs.filter((ev) => !ev.done && (kind(ev) === 'exam' || kind(ev) === 'due')).sort((a, b) => a.start_time - b.start_time)[0];
+  const box = $('#focus-suggest');
+  if (!next) { box.hidden = true; return; }
+  const course = (next.short || next.course || '').split(' ')[0];
+  const name = next.name.replace(/\s+is due$/i, '');
+  const what = name.toLowerCase().startsWith(course.toLowerCase()) || !course ? name : `${course} ${name}`;
+  $('#suggest-text').textContent = `Up next: ${what}, ${kind(next) === 'due' ? 'due ' : ''}${relative(next.start_time)}.`;
+  $('#suggest-go').hidden = !course || $('#focus-course').value.trim().toUpperCase() === course.toUpperCase();
+  $('#suggest-go').textContent = `Study ${course}`;
+  $('#suggest-go').onclick = () => {
+    $('#focus-course').value = course;
+    $('#focus-course').dispatchEvent(new Event('change'));
+    $('#suggest-go').hidden = true;
+  };
+  box.hidden = false;
+}
 
 /* ---------- exam countdown ---------- */
 // The timetable format isn't fixed, so: find the records that mention the ID, then read

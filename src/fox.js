@@ -102,37 +102,7 @@
     }
   });
 
-  // Running fox, two frames, facing right.
-  const run = (f) => sprite(30, 16, ({ ell, tri, put, line, get }) => {
-    ell(5, f ? 6 : 7, 5, 2.4, 'O');
-    ell(1.6, f ? 5.6 : 6.8, 1.8, 1.7, 'W');
-    ell(13, 8, 7, 3.4, 'O');
-    ell(12, 6.2, 5, 1.2, 'L');
-    ell(14, 10, 5, 1.3, 'W', (x, y) => get(x, y) !== '.');
-    if (f) { line(18, 10, 22, 13, 'O'); line(8, 10, 4, 13, 'O'); put(23, 13, 'P'); put(4, 13, 'P'); }
-    else { line(16, 10, 16, 13, 'O'); line(10, 10, 11, 13, 'O'); put(16, 13, 'P'); put(17, 13, 'P'); put(11, 13, 'P'); put(12, 13, 'P'); }
-    ell(21, 6, 3.6, 3.2, 'O');
-    tri([23, 4.5], [23, 8.5], [28, 7], 'O');
-    tri([21, 7.5], [23, 9], [28, 7.3], 'W');
-    tri([18.6, 4], [22, 3.4], [19.6, 0.4], 'O');
-    tri([19.4, 3.6], [21, 3.4], [19.8, 1.8], 'D');
-    put(23, 5, 'K'); put(28, 7, 'K');
-  });
-
-  // Curled-up sleeping fox.
-  const sleep = sprite(26, 13, ({ ell, tri, put, get }) => {
-    ell(12, 8, 9, 4.2, 'O');
-    ell(10, 5.2, 6, 1.3, 'L');
-    ell(7, 8, 3, 3, 'D', (x, y) => get(x, y) === 'O' && x < 7);
-    tri([16, 5], [19.5, 5.2], [18, 1.4], 'O');
-    tri([16.9, 4.9], [18.8, 5], [18, 2.8], 'D');
-    ell(18, 7.5, 3.6, 2.8, 'O');
-    ell(11, 10.4, 9, 2, 'O');
-    ell(20, 10.2, 2.6, 1.8, 'W');
-    put(18, 7, 'K'); put(19, 7, 'K');
-  });
-
-  // Peeking head (front-facing).
+  // Small fox head for decorations.
   const head = rows([
     '................',
     '..K..........K..',
@@ -181,11 +151,12 @@
   }
 
   /* ---------- build assets ---------- */
-  // The mascot and runner, drawn above. Headphone frames are worn while music plays.
+  // The mascot and runner. Headphone frames are worn while music plays.
   const STYLES = {
     classic: {
-      sit: url(sit(), 4), blink: url(sit(true), 4), wag: url(sit(false, -1), 4), ear: url(sit(), 4), sleep: url(sleep, 4),
-      runR: [url(run(0), 3), url(run(1), 3)], runL: [url(run(0), 3, { flip: true }), url(run(1), 3, { flip: true })],
+      // the same Pixie as the desktop pet (frames cut from its sprite sheet by docs/pets.py)
+      sit: 'sprites/mascot/sit.png', blink: 'sprites/mascot/blink.png', wag: 'sprites/mascot/wag.png', ear: 'sprites/mascot/sit.png', sleep: 'sprites/mascot/sleep.png',
+      runR: [0, 1, 2, 3].map((i) => `sprites/mascot/run${i}.png`), runL: [0, 1, 2, 3].map((i) => `sprites/mascot/run${i}_l.png`),
       phones: 'sprites/music/stage_open.png', phonesShut: 'sprites/music/stage_shut.png', logo: 'logo.png',
     },
   };
@@ -194,7 +165,7 @@
     run0: STYLES.classic.runR[0], head: url(head, 3), paw: url(paw, 4),
     heart: url(heart, 3), star: url(star, 3), z: url(z, 3),
     cursor: url(paw, 4),
-    study: url(sit(false, 0, 'book'), 4), mail: url(sit(false, 0, 'mail'), 5), grad: url(sit(false, 0, 'cap'), 4),
+    study: 'sprites/mascot/read.png', mail: url(sit(false, 0, 'mail'), 5), grad: url(sit(false, 0, 'cap'), 4),
     leaves: leaves.map((l) => url(l, 4)),
   };
   for (const st of Object.values(STYLES)) for (const src of [st.sit, st.sleep, st.phones, ...st.runR].filter(Boolean)) new Image().src = src;
