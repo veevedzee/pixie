@@ -314,9 +314,27 @@
           </div>
           <label class="toggle"><input type="checkbox" id="brief-on"><span>Morning briefing: one notification with today's classes, what's due and the weather</span></label>
           <div class="row wrap brief-row"><label for="brief-time">at</label><input type="time" id="brief-time" value="08:00"><button class="btn" id="brief-test">Send one now</button></div>
-          <p class="help">Pixie checks Moodle every 30 minutes while it's running and notifies you about anything new, plus each deadline 24 hours before it's due.</p>
+          <p class="help desktop-only">Pixie checks Moodle every 30 minutes while it's running and notifies you about anything new, plus each deadline 24 hours before it's due.</p>
           <p class="msg" id="notify-msg" role="status"></p>
           <p class="help">Shortcuts: <kbd>N</kbd> new event · <kbd>T</kbd> today · <kbd>M</kbd> <kbd>W</kbd> <kbd>A</kbd> month / week / agenda · <kbd>G</kbd> go to date · <kbd>/</kbd> search · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>Esc</kbd> close dialog</p>
+          <h3>Backup</h3>
+          <p class="help">One file with your events, checklists, study history and settings. Your Moodle link and sign-ins aren't included.<span class="desktop-only"> Pixie also keeps its own weekly backups.</span></p>
+          <div class="row wrap">
+            <button class="btn" id="backup-save">Save a backup</button>
+            <button class="btn" id="backup-load">Restore from a backup…</button>
+            <input type="file" id="backup-file" accept=".json,application/json" hidden>
+          </div>
+          <div class="restore-confirm" id="restore-confirm" role="alertdialog" aria-labelledby="restore-q" hidden>
+            <p id="restore-q"></p>
+            <div class="row wrap"><button class="btn primary" id="restore-yes">Replace my data</button><button class="btn" id="restore-no">Cancel</button></div>
+          </div>
+          <p class="msg" id="backup-msg" role="status"></p>
+          <h3 class="desktop-only">Updates</h3>
+          <div class="row wrap desktop-only">
+            <span class="help" id="app-version"></span>
+            <button class="btn" id="update-check">Check for updates</button>
+          </div>
+          <p class="msg desktop-only" id="update-msg" role="status"></p>
         </section>
         <section class="settings-panel" role="tabpanel" id="sp-tabs" aria-labelledby="st-tabs" hidden>
           <h2>Tabs</h2>
@@ -476,6 +494,11 @@
         </div>
       </div>
     </section>
+    <div class="update-bar" id="update-bar" role="status" hidden>
+      <span id="update-text"></span>
+      <button class="btn primary" id="update-install">Install and restart</button>
+      <button class="btn" id="update-later">Later</button>
+    </div>
   </main>
 
   <dialog id="event-dialog" aria-labelledby="ev-heading">

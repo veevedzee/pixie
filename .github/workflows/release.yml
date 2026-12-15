@@ -1,0 +1,36 @@
+# Push a tag like v0.2.0 to build, sign and publish Pixie-setup.exe as a GitHub Release.
+# The release also carries latest.json, which installed copies read to offer the update.
+# Needs the repository secret TAURI_SIGNING_PRIVATE_KEY (the updater private key).
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - name: Install the Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        with:
+          tauriScript: cargo tauri
+          projectPath: .
+          tagName: ${{ github.ref_name }}
+          releaseName: Pixie ${{ github.ref_name }}
+          releaseBody: |
+            Download **Pixie_${{ github.ref_name }}_x64-setup.exe** below and run it. Already have Pixie? It will offer this update by itself.
+            Windows SmartScreen may warn because the app isn't code-signed: click More info → Run anyway.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true

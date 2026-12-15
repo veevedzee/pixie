@@ -5,7 +5,6 @@ use serde::Serialize;
 use serde_json::Value;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
-use tauri_plugin_notification::NotificationExt;
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Warning {
@@ -136,7 +135,7 @@ pub async fn background_loop(app: AppHandle) {
                     if sent.split(',').any(|k| k == key) {
                         continue;
                     }
-                    if app.notification().builder().title(format!("Weather warning: {}", rep.place)).body(&w.text).show().is_ok() {
+                    if crate::notify::show(&app, &format!("Weather warning: {}", rep.place), &w.text, "weather").is_ok() {
                         // keep only the most recent keys
                         let mut keys: Vec<&str> = sent.split(',').filter(|k| !k.is_empty()).collect();
                         keys.push(&key);

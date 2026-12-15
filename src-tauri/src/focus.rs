@@ -4,7 +4,6 @@ use crate::{db, AppState};
 use serde::Serialize;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_notification::NotificationExt;
 
 /// Bumped on every change; a waiter whose generation is stale just exits.
 static GEN: AtomicU64 = AtomicU64::new(0);
@@ -108,7 +107,7 @@ fn spawn_waiter(app: AppHandle) {
                     begin_study(&c, db::now(), mins);
                 }
             }
-            let _ = app.notification().builder().title(title).body(body).show();
+            let _ = crate::notify::show(&app, &title, &body, "focus");
             let _ = app.emit("focus", ());
         }
     });

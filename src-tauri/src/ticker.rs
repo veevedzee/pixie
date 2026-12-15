@@ -4,7 +4,6 @@ use chrono::{Local, TimeZone};
 use rusqlite::{params, Connection};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
-use tauri_plugin_notification::NotificationExt;
 
 /// Classes (timed, with an end) starting within `lead` seconds that we haven't reminded about at this start time.
 pub fn due_reminders(c: &Connection, now: i64, lead: i64) -> Vec<(i64, String, String, i64)> {
@@ -46,7 +45,7 @@ fn tick(app: &AppHandle) {
         let name = if title.to_lowercase().starts_with("attendance") && !short.is_empty() { short.clone() } else { title };
         let at = Local.timestamp_opt(start, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap_or_default();
         let body = if short.is_empty() { format!("Starts at {at}") } else { format!("{short} - starts at {at}") };
-        if app.notification().builder().title(format!("{name} in {mins} min")).body(body).show().is_ok() {
+        if crate::notify::show(app, &format!("{name} in {mins} min"), &body, "schedule").is_ok() {
             let c = st.db.lock().unwrap();
             let _ = c.execute("UPDATE events SET reminded_at=start_time WHERE id=?1", [id]);
         }
@@ -113,7 +112,7 @@ async fn maybe_brief(app: &AppHandle) {
         let _ = db::put_setting(&c, "briefing_last", &today);
         briefing_text(&c, now.timestamp(), weather)
     };
-    let _ = app.notification().builder().title("Good morning from Pixie").body(body).show();
+    let _ = crate::notify::show(app, "Good morning from Pixie", &body, "calendar");
 }
 
 /// Settings → "Send a test briefing".
@@ -121,7 +120,7 @@ async fn maybe_brief(app: &AppHandle) {
 pub async fn test_briefing(app: AppHandle) -> Result<(), String> {
     let weather = crate::weather::summary(&app).await;
     let body = briefing_text(&app.state::<AppState>().db.lock().unwrap(), db::now(), weather);
-    app.notification().builder().title("Good morning from Pixie").body(body).show().map_err(|e| e.to_string())
+    crate::notify::show(&app, "Good morning from Pixie", &body, "calendar")
 }
 
 pub async fn run(app: AppHandle) {

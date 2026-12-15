@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Pixie",
   "mainBinaryName": "pixie",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.unidash.desktop",
   "build": {
     "frontendDist": "../src"
@@ -16,12 +16,27 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": [
+      "nsis",
+      "msi"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc0RTlCMDQyRUY5MkE1MUQKUldRZHBaTHZRckRwZEhDc1VyVG9SSFdycnlvdHp4YnBEcEpFNnZUTzlpOVB3eWhHdHBRMTBmK3kK",
+      "endpoints": [
+        "https://github.com/veevedzee/pixie/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

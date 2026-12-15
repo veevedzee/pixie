@@ -44,7 +44,7 @@
   }
 
   /* ---------- study timer (same rules as src-tauri/src/focus.rs) ---------- */
-  const S = db.settings;
+  let S = db.settings;
   const num = (k, d) => (S[k] !== undefined && S[k] !== null && S[k] !== '' ? Number(S[k]) : d);
   function weekStart() {
     const t = new Date(); t.setHours(0, 0, 0, 0);
@@ -175,6 +175,37 @@
       notify('Pixie', 'Notifications work.');
       return null;
     },
+    // same file format as src-tauri/src/backup.rs, so a Windows backup opens here and the other way round
+    backup_export: () => {
+      const byId = new Map(db.events.map((e) => [e.id, e.uid]));
+      const b = {
+        app: 'pixie', version: 1, exported_at: now(),
+        events: db.events.map(({ id, deleted, ...e }) => ({ ...e, deleted: !!deleted })),
+        subtasks: db.subtasks.filter((s) => byId.has(s.event_id)).map((s) => ({ event_uid: byId.get(s.event_id), text: s.text, done: s.done })),
+        sessions: db.sessions.map(({ started_at, minutes, course }) => ({ started_at, minutes, course })),
+        settings: Object.fromEntries(Object.entries(S).filter(([k]) => !/^(focus_(phase|ends|left|block_)|web_hwnd_)/.test(k))),
+      };
+      return { json: JSON.stringify(b, null, 2), name: `pixie-backup-${new Date().toLocaleDateString('sv')}.json` };
+    },
+    backup_import: ({ json }) => {
+      let b;
+      try { b = JSON.parse(json); } catch { fail("That file isn't a Pixie backup."); }
+      if (b?.app !== 'pixie' || b.version !== 1 || !Array.isArray(b.events)) fail("That file isn't a Pixie backup.");
+      const fresh = { events: [], subtasks: [], sessions: [], next: 1, settings: { ...S } };
+      const idOf = new Map();
+      for (const e of b.events) {
+        if (idOf.has(e.uid)) continue;
+        const id = fresh.next++; idOf.set(e.uid, id);
+        fresh.events.push({ id, uid: String(e.uid), title: String(e.title), description: e.description || '', course: e.course || '', start_time: +e.start_time,
+          end_time: Math.max(+e.end_time, +e.start_time), all_day: !!e.all_day, source: e.source === 'moodle' ? 'moodle' : 'manual', user_edited: !!e.user_edited, done: !!e.done, deleted: !!e.deleted });
+      }
+      for (const s of b.subtasks || []) if (idOf.has(s.event_uid)) fresh.subtasks.push({ id: fresh.next++, event_id: idOf.get(s.event_uid), text: String(s.text).slice(0, 200), done: !!s.done });
+      for (const s of b.sessions || []) fresh.sessions.push({ id: fresh.next++, started_at: +s.started_at, minutes: Math.max(0, +s.minutes), course: s.course || '' });
+      Object.assign(fresh.settings, b.settings || {});
+      db = fresh; S = db.settings; save();
+      return null;
+    },
+    app_version: () => null,
     moodle_status: () => ({ configured: false }),
     ms_signed_in: () => false,
     get_autostart: () => false,

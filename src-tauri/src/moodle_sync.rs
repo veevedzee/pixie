@@ -5,7 +5,6 @@ use rusqlite::{params, Connection};
 use serde::Serialize;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_notification::NotificationExt;
 
 #[derive(Debug, Clone)]
 pub struct FeedEvent {
@@ -152,7 +151,7 @@ fn notify_new(app: &AppHandle, fresh: &[&FeedEvent]) {
                 + if many.len() > 3 { ", ..." } else { "" },
         ),
     };
-    let _ = app.notification().builder().title(&title).body(&body).show();
+    let _ = crate::notify::show(app, &title, &body, "calendar");
 }
 
 pub async fn sync(app: &AppHandle) -> Result<usize, String> {
@@ -225,7 +224,7 @@ pub fn notify_due(app: &AppHandle) {
     for (id, title, course, start) in due {
         let when = Local.timestamp_opt(start, 0).single().map(|d| d.format("%a %H:%M").to_string()).unwrap_or_default();
         let body = if course.is_empty() { format!("Due {when}") } else { format!("{course} - due {when}") };
-        if app.notification().builder().title(&title).body(&body).show().is_ok() {
+        if crate::notify::show(app, &title, &body, "calendar").is_ok() {
             let c = st.db.lock().unwrap();
             let _ = c.execute("UPDATE events SET notified_at=?2 WHERE id=?1", params![id, now]);
         }

@@ -1,4 +1,6 @@
+mod backup;
 mod db;
+mod update;
 mod moodle_sync;
 mod outlook;
 mod ticker;
@@ -6,6 +8,7 @@ mod focus;
 mod weather;
 mod media;
 mod mini;
+mod notify;
 #[cfg(windows)]
 mod outlook_win;
 
@@ -73,8 +76,9 @@ pub(crate) fn open_window(app: &AppHandle) {
     let borderless = setting(app, "borderless").as_deref() == Some("1");
     // Set before first paint so there is no theme flash (index.html must not hard-code these).
     // Applied now, again once the <html> element is parsed, and read by app.js (window.__BOOT).
+    let goto = PENDING_TAB.lock().unwrap().take().unwrap_or("");
     let init = format!(
-        "window.__BOOT={{theme:'{theme}',reduce:'{}',borderless:'{}'}};\
+        "window.__BOOT={{theme:'{theme}',reduce:'{}',borderless:'{}',goto:'{goto}'}};\
          const __b=()=>document.documentElement&&Object.assign(document.documentElement.dataset,window.__BOOT);\
          __b();document.addEventListener('readystatechange',__b);",
         reduce as u8, borderless as u8
@@ -129,6 +133,21 @@ pub(crate) fn open_window(app: &AppHandle) {
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move { moodle_sync::sync_if_stale(&app, 300).await });
+}
+
+/// A notification was clicked while Pixie had no window: the tab to open once it's built.
+static PENDING_TAB: Mutex<Option<&'static str>> = Mutex::new(None);
+
+/// Opens Pixie on a tab (from a notification click). A new window picks the tab up at startup.
+pub(crate) fn open_tab(app: &AppHandle, tab: &'static str) {
+    use tauri::Emitter;
+    if app.get_webview_window("main").is_some() {
+        open_window(app);
+        let _ = app.emit_to("main", "goto", tab);
+    } else {
+        *PENDING_TAB.lock().unwrap() = Some(tab);
+        open_window(app);
+    }
 }
 
 /// Where the window was when it was rebuilt for a theme change, so the new one opens in the same place.
@@ -216,13 +235,7 @@ fn web_hide(id: usize, mode: String) {
 
 #[tauri::command]
 fn test_notification(app: AppHandle) -> Result<(), String> {
-    use tauri_plugin_notification::NotificationExt;
-    app.notification()
-        .builder()
-        .title("Pixie notifications work")
-        .body("You'll get alerts like this for new Moodle items and deadlines due within 24 hours.")
-        .show()
-        .map_err(|e| e.to_string())
+    notify::show(&app, "Pixie notifications work", "Click a notification like this one and Pixie opens on the tab it's about.", "settings")
 }
 
 #[tauri::command]
@@ -269,13 +282,15 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let conn = db::open(&dir.join("unidash.db"))?;
-            let http = reqwest::Client::builder().user_agent("Pixie/0.1").timeout(std::time::Duration::from_secs(30)).build()?;
+            let http = reqwest::Client::builder().user_agent(concat!("Pixie/", env!("CARGO_PKG_VERSION"))).timeout(std::time::Duration::from_secs(30)).build()?;
             app.manage(AppState { db: Mutex::new(conn), http, cancel: CancellationToken::new() });
             let h = app.handle();
+            backup::auto_backup(h);
 
             // Autostart is on by default; re-register each launch so the path tracks the installed exe.
             if !cfg!(debug_assertions) && setting(h, "autostart").as_deref() != Some("0") {
@@ -389,6 +404,11 @@ pub fn run() {
             get_autostart,
             set_autostart,
             open_external,
+            backup::backup_export,
+            backup::backup_import,
+            update::update_check,
+            update::update_install,
+            update::app_version,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Pixie");

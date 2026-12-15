@@ -1152,9 +1152,16 @@ async function loadWeather() {
   try { r = await invoke('weather_get'); }
   catch (e) {
     const t = errText(e);
-    if (t === 'no_city') return body.replaceChildren(h('div', { class: 'empty' }, h('strong', { text: 'Which city do you live in?' }), h('span', { text: 'Type it in the box above and press Set city.' })));
+    if (t === 'no_city') {
+      // first run: ask right where the question is (the form moves back to the toolbar once a city is set)
+      $('#wx-refresh').hidden = true; $('#wx-alerts').closest('label').hidden = true;
+      body.replaceChildren(h('div', { class: 'empty' }, h('strong', { text: 'Which city do you live in?' }), h('span', { text: 'Pixie shows its weather and warns you about rain and storms.' }), $('#wx-form')));
+      return $('#wx-city').focus();
+    }
     return body.replaceChildren(h('div', { class: 'empty' }, h('strong', { text: "Couldn't load the weather" }), h('span', { text: t })));
   }
+  if (!$('#wx-form').closest('.toolbar')) $('#wx-refresh').before($('#wx-form'));
+  $('#wx-refresh').hidden = false; $('#wx-alerts').closest('label').hidden = false;
   $('#wx-place').textContent = r.place;
   const f = r.forecast, c = f.current, [icon, desc] = wx(c.weather_code, !c.is_day);
   const nowIdx = Math.max(0, f.hourly.time.findIndex((t) => t >= c.time.slice(0, 13)));
@@ -1776,3 +1783,67 @@ window.addEventListener('focus', checkNewDay);
     apply(off);
   });
 }
+
+/* ---------- backup: save and restore (Settings → General) ---------- */
+{
+  const msg = (text, ok) => { const m = $('#backup-msg'); m.textContent = text; m.className = ok ? 'msg ok' : 'msg error'; };
+  $('#backup-save').addEventListener('click', async () => {
+    try {
+      const r = await invoke('backup_export');
+      if (r && r.json) { // web demo: hand the file to the browser
+        const a = h('a', { href: URL.createObjectURL(new Blob([r.json], { type: 'application/json' })), download: r.name });
+        a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        msg(`Saved ${r.name} to your downloads.`, true);
+      } else msg(`Saved to ${r}`, true);
+    } catch (e) { msg(errText(e)); }
+  });
+  $('#backup-load').addEventListener('click', () => $('#backup-file').click());
+  let pending = null;
+  const ask = $('#restore-confirm');
+  $('#backup-file').addEventListener('change', (e) => {
+    pending = e.target.files[0] || null;
+    e.target.value = '';
+    if (!pending) return;
+    $('#restore-q').textContent = `Restore "${pending.name}"? This replaces all your events, checklists and study history with the ones in the backup.`;
+    ask.hidden = false;
+    $('#restore-no').focus();
+  });
+  $('#restore-no').addEventListener('click', () => { ask.hidden = true; pending = null; $('#backup-load').focus(); });
+  $('#restore-yes').addEventListener('click', async () => {
+    if (!pending) return;
+    ask.hidden = true;
+    try {
+      await invoke('backup_import', { json: await pending.text() });
+      msg('Restored. Reloading…', true);
+      setTimeout(() => location.reload(), 600);
+    } catch (err) { msg(errText(err)); }
+    pending = null;
+  });
+}
+
+/* ---------- updates (Windows app only) ---------- */
+invoke('app_version').then((v) => {
+  if (!v) { $$('.desktop-only').forEach((el) => (el.hidden = true)); return; }
+  $('#app-version').textContent = `Pixie ${v}`;
+  const bar = $('#update-bar');
+  const offer = (u) => { $('#update-text').textContent = `Pixie ${u.version} is ready.`; bar.hidden = false; };
+  const check = async (quiet) => {
+    const m = $('#update-msg');
+    if (!quiet) { m.className = 'msg'; m.textContent = 'Checking…'; }
+    try {
+      const u = await invoke('update_check');
+      if (u) { offer(u); if (!quiet) m.textContent = `Pixie ${u.version} is available.`; }
+      else if (!quiet) m.textContent = 'Pixie is up to date.';
+    } catch (e) { if (!quiet) { m.className = 'msg error'; m.textContent = `Couldn't check: ${errText(e)}`; } }
+  };
+  $('#update-check').addEventListener('click', () => check(false));
+  $('#update-later').addEventListener('click', () => { bar.hidden = true; });
+  $('#update-install').addEventListener('click', async () => {
+    $('#update-install').disabled = true; $('#update-text').textContent = 'Downloading the update…';
+    try { await invoke('update_install'); } catch (e) { $('#update-text').textContent = `Update failed: ${errText(e)}`; $('#update-install').disabled = false; }
+  });
+  setTimeout(() => check(true), 15000); // quietly, a little after launch
+}).catch(() => {});
+
+// opened from a notification click while Pixie had no window: start on that tab
+if (window.__BOOT?.goto) showView(window.__BOOT.goto);

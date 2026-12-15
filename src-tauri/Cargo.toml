@@ -1,6 +1,6 @@
 [package]
 name = "unidash"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pixie"
 edition = "2024"
 
@@ -26,6 +26,7 @@ tauri-plugin-autostart = "2.7.0"
 tauri-plugin-notification = "2.8.1"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-updater = "2"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12", "logging"] }
 tokio-util = { version = "0.7.20", features = ["rt"] }
@@ -44,6 +45,7 @@ panic = "abort"
 
 [target."cfg(windows)".dependencies]
 windows = { version = "0.61", features = ["Media_Control", "Foundation", "Foundation_Collections", "Storage_Streams"] }
+tauri-winrt-notification = "0.8"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 
 
