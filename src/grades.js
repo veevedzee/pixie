@@ -10,10 +10,15 @@
   const letter = (pct) => SCALE.find(([min]) => pct >= min);
   const num = (v) => (v === '' || v == null || Number.isNaN(+v) ? null : +v);
 
+  // Every course is 60% coursework and 40% final.
+  const CW = 60, FINAL = 40;
+  const simple = (course) => num(course.cw) != null || num(course.final) != null;
   /** Where a course stands: graded weight, % so far, letter, and the weight still to come. */
   function standing(course) {
     let w = 0, earned = 0, total = 0;
-    for (const it of course.items) {
+    // coursework out of 60 and final out of 40 are used as they are; single marks only count without them
+    const items = simple(course) ? [[CW, course.cw], [FINAL, course.final]].map(([of, got]) => ({ weight: of, score: num(got) == null ? null : num(got) / of * 100 })) : course.items;
+    for (const it of items) {
       const wt = num(it.weight) ?? 0;
       total += wt;
       if (num(it.score) != null) { w += wt; earned += wt * num(it.score); }
@@ -26,6 +31,13 @@
     const s = standing(course);
     if (s.left <= 0) return null;
     return (target - s.earned) / s.left * 100;
+  }
+  /** Marks out of 40 needed on the final for each letter, given the coursework out of 60. Rounded up to 0.5. */
+  function finalNeeded(cw) {
+    return SCALE.filter(([min]) => min > 0).map(([min, l]) => {
+      const need = Math.max(0, Math.ceil((min - cw) * 2 - 1e-9) / 2);
+      return { letter: l, need, ok: need <= FINAL };
+    });
   }
   /** Credit-weighted GPA over courses that have at least one mark. */
   function gpa(courses) {
@@ -47,7 +59,7 @@
     }
     return Object.values(by).map((b) => ({ ...b, share: b.missed / Math.max(1, b.attended + b.missed) * 100 })).sort((a, b) => b.share - a.share);
   }
-  const api = { standing, needed, gpa, attendance, letter, SCALE };
+  const api = { standing, needed, finalNeeded, gpa, attendance, letter, SCALE };
   if (typeof window !== 'undefined') window.PixieGrades = api;
 
   /* ---------- self-test: node src/grades.js ---------- */
@@ -59,6 +71,12 @@
     assert.strictEqual(Math.round(needed(c, 90)), 96); // 42 earned so far, 48 more from 50 weight
     assert.strictEqual(gpa([c, { credits: 4, items: [{ weight: 100, score: 95 }] }]).gpa.toFixed(2), ((3 * 3 + 4 * 4) / 7).toFixed(2));
     assert.strictEqual(gpa([{ credits: 3, items: [] }]), null);
+    const u = { credits: 3, cw: 48, items: [{ weight: 100, score: 10 }] }; // coursework wins over single marks
+    assert.strictEqual(standing(u).pct, 80); assert.strictEqual(standing(u).left, 40);
+    assert.strictEqual(Math.round(standing({ ...u, final: 30 }).pct * 10) / 10, 78);
+    const f = Object.fromEntries(finalNeeded(48).map((x) => [x.letter, x]));
+    assert.ok(!f.A.ok); assert.strictEqual(f['B+'].need, 39); assert.strictEqual(f.D.need, 12);
+    assert.strictEqual(finalNeeded(60).at(-1).need, 0); assert.strictEqual(finalNeeded(50.2).find((x) => x.letter === 'A-').need, 40);
     const a = attendance({ 'ECE212|1': 1, 'ECE212|2': 0, 'ECE212|3': 1, 'ECE212|4': 1, 'MTH214|1': 1 });
     assert.strictEqual(a[0].course, 'ECE212'); assert.strictEqual(a[0].share, 25);
     console.log('grades ok');
@@ -89,8 +107,30 @@
     $('#gpa').textContent = g ? `GPA ${g.gpa.toFixed(2)} · ${fmt(g.credits)} credits` : '';
   }
 
+  // An input for marks out of `max`; anything outside 0..max is refused with a message, not saved.
+  const markInput = (c, field, max, label) => el('label', { class: 'mark' }, el('span', { text: label }),
+    el('span', { class: 'mark-box' }, el('input', { type: 'number', min: 0, max, step: 'any', value: c[field] ?? '', placeholder: '–', 'data-f': field, 'aria-label': `${c.code} ${label.toLowerCase()}, out of ${max}`, onchange: (e) => {
+      if (!e.target.reportValidity()) return;
+      c[field] = num(e.target.value); save(); render();
+      document.querySelector(`[data-course="${c.id}"] [data-f="${field}"]`)?.focus();
+    } }), el('span', { text: `/ ${max}` })));
+
+  function finalTable(c) {
+    const cw = num(c.cw), fin = num(c.final);
+    if (cw == null) return el('p', { class: 'help', text: fin == null ? 'Type your coursework mark and Pixie shows what you need on the final for each grade.' : 'Add your coursework mark too to get the course grade.' });
+    if (fin != null) {
+      const total = cw + fin, l = letter(total);
+      return el('p', { class: 'final-line' }, 'You finished with ', el('b', { text: `${fmt(total)}%, ${l[1]}` }), '.');
+    }
+    const rows = finalNeeded(cw), best = rows.find((r) => r.ok);
+    return el('div', { class: 'final-need' },
+      el('p', { class: 'final-line' }, ...(best ? ['Best grade you can still get: ', el('b', { text: best.letter }), best.need > 0 ? `, with ${fmt(best.need)}/${FINAL} on the final.` : ', already safe.'] : ['A pass is out of reach, even with full marks on the final.'])),
+      el('ul', { class: 'need-list', 'aria-label': 'Needed on the final for each grade' }, ...rows.map((r) => el('li', { class: r.ok ? '' : 'no' },
+        el('b', { text: r.letter }), el('span', { text: !r.ok ? 'Out of reach' : r.need <= 0 ? 'Safe' : `${fmt(r.need)}/${FINAL}` })))));
+  }
+
   function courseCard(c) {
-    const s = standing(c);
+    const s = standing(c), isSimple = simple(c);
     const rows = c.items.map((it) => el('tr', {},
       el('td', {}, el('input', { value: it.name, 'aria-label': 'Name', maxlength: 40, onchange: (e) => { it.name = e.target.value.trim() || 'Untitled'; save(); } })),
       el('td', {}, el('input', { type: 'number', min: 0, max: 100, step: 'any', value: it.weight ?? '', 'aria-label': `${it.name} weight %`, onchange: (e) => { it.weight = num(e.target.value); save(); render(); } })),
@@ -109,27 +149,32 @@
     el('button', { class: 'btn', type: 'submit', text: 'Add' }));
     // what's needed for each grade on the rest of the course
     let need = null;
-    if (s.left > 0 && s.graded > 0) {
+    if (!isSimple && s.left > 0 && s.graded > 0) {
       const targets = [['A', 93], ['B', 83], ['C', 73]].map(([l, t]) => {
         const n = needed(c, t);
         return n > 100 ? `${l}: out of reach` : n <= 0 ? `${l}: already safe` : `${l}: ${fmt(n, 0)}%`;
       });
       need = el('p', { class: 'help need', text: `To finish on… ${targets.join(' · ')} average on the remaining ${fmt(s.left, 0)}%.` });
     }
-    const weightWarn = s.total > 100 ? el('p', { class: 'msg error', text: `Weights add up to ${fmt(s.total)}%, more than 100%.` }) : null;
+    const weightWarn = !isSimple && s.total > 100 ? el('p', { class: 'msg error', text: `Weights add up to ${fmt(s.total)}%, more than 100%.` }) : null;
     return el('article', { class: 'course-card', 'data-course': c.id },
       el('header', {},
         el('div', {}, el('h3', { text: c.code }), el('span', { class: 'help', text: `${fmt(num(c.credits) ?? 0)} credits` })),
         el('div', { class: 'course-grade' },
           s.pct == null ? el('span', { class: 'help', text: 'No marks yet' }) : [el('b', { text: s.letter[1] }), el('span', { text: `${fmt(s.pct)}%` })].reduce((f, x) => (f.append(x), f), document.createDocumentFragment())),
         el('button', { class: 'icon-btn', type: 'button', 'aria-label': `Remove ${c.code}`, text: '×', onclick: () => {
-          if (!c.items.length || confirmRemove(c)) { data.courses = data.courses.filter((x) => x !== c); save(); render(); }
+          if ((!c.items.length && !simple(c)) || confirmRemove(c)) { data.courses = data.courses.filter((x) => x !== c); save(); render(); }
         } })),
+      el('div', { class: 'marks' }, markInput(c, 'cw', CW, 'Coursework'), markInput(c, 'final', FINAL, 'Final')),
+      isSimple || !c.items.length ? finalTable(c) : null,
+      el('details', { class: 'single-marks', open: !isSimple && c.items.length > 0 },
+      el('summary', { text: 'Or add quizzes and midterms one by one' }),
+      isSimple && c.items.length ? el('p', { class: 'help', text: 'Not counted while a coursework or final mark is filled in above.' }) : null,
       c.items.length ? el('table', { class: 'grade-table' },
         el('thead', {}, el('tr', {}, el('th', { text: 'Assessment' }), el('th', { text: 'Weight %' }), el('th', { text: 'Mark %' }), el('th', {}))),
         el('tbody', {}, ...rows)) : null,
-      el('p', { class: 'help', text: s.total ? `${fmt(s.graded)}% of the course is marked, ${fmt(s.total)}% planned.` : 'Add the quizzes, midterm and final with their weights.' }),
-      weightWarn, need, add);
+      isSimple ? null : el('p', { class: 'help', text: s.total ? `${fmt(s.graded)}% of the course is marked, ${fmt(s.total)}% planned.` : 'Add the quizzes, midterm and final with the % of the course each one counts for.' }),
+      weightWarn, need, add));
   }
   // a second click within 4 s confirms removing a course that has marks
   let armed = null;
@@ -178,8 +223,8 @@
     e.preventDefault();
     const code = $('#course-code').value.trim().toUpperCase();
     if (!code) return;
-    data.courses.push({ id: uid(), code, credits: num($('#course-credits').value) ?? 3, items: [] });
-    $('#course-code').value = '';
+    data.courses.push({ id: uid(), code, credits: num($('#course-credits').value) ?? 3, cw: num($('#course-cw').value), items: [] });
+    $('#course-code').value = $('#course-cw').value = '';
     save(); render();
   });
   $('#absence-limit').addEventListener('change', (e) => { limit = +e.target.value; invoke('set_setting', { key: 'absence_limit', value: e.target.value }).catch(() => {}); renderAttendance(); });

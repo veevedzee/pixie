@@ -73,7 +73,7 @@ async function listEvents(args) {
 
 /* ---------- state ---------- */
 let hideWeekends = false, embedOutlook = false, weekStyle = 'list', dragJustEnded = false;
-const state = { view: 'calendar', mode: 'month', cursor: startOfDay(new Date()), events: [], mail: null, mailSel: 0 };
+const state = { view: 'today', mode: 'month', cursor: startOfDay(new Date()), events: [], mail: null, mailSel: 0 };
 
 /* ---------- navigation ---------- */
 function showView(v) {
@@ -81,6 +81,7 @@ function showView(v) {
   $$('.rail-btn').forEach((b) => (b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   for (const s of $$('.view')) s.hidden = s.id !== `view-${v}`;
   hideWebExcept(v);
+  if (v === 'today') { loadToday(); loadTodayWeather(); }
   if (v === 'inbox') loadMail(true);
   if (v === 'whatsapp') loadWhatsApp();
   if (v === 'focus') loadFocus();
@@ -262,7 +263,7 @@ async function refreshSyncLine() {
   } catch { line.textContent = ''; }
 }
 
-function refreshAll() { loadEvents(); if (isDocked()) loadNextClass(); if (state.view === 'schedule') loadSchedule(); }
+function refreshAll() { loadEvents(); if (state.view === 'today') loadToday(); if (isDocked()) loadNextClass(); if (state.view === 'schedule') loadSchedule(); }
 
 /* ---------- up next ---------- */
 function countdown(ts) {
@@ -282,7 +283,11 @@ async function loadUpNext() {
   const steps = new Map((await invoke('subtask_counts').catch(() => [])).map(([id, d, t]) => [id, [d, t]]));
   state.upnext = due; // pets read this for their mood
   if (!due.length) return list.replaceChildren(h('li', { class: 'empty small', text: 'No deadlines this week.' }));
-  list.replaceChildren(...due.map((ev) => h('li', { class: `upnext-row${ev.done ? ' done' : ''}` },
+  list.replaceChildren(...due.map((ev) => dueRow(ev, now, steps)));
+}
+// one deadline or test with its "done" box (Up next and the Today tab)
+function dueRow(ev, now, steps) {
+  return h('li', { class: `upnext-row${ev.done ? ' done' : ''}` },
   h('button', { class: 'done-box', 'aria-pressed': String(!!ev.done), 'aria-label': ev.done ? `Mark ${ev.name} not done` : `Mark ${ev.name} done`, title: ev.done ? 'Mark not done' : 'Mark done', text: ev.done ? '✓' : '',
     onclick: async () => { await invoke('set_done', { id: ev.id, done: !ev.done }).catch(() => {}); if (!ev.done) document.dispatchEvent(new Event('pixie:saved')); refreshAll(); } }),
   h('button', {
@@ -291,8 +296,68 @@ async function loadUpNext() {
   h('span', { class: 't', text: ev.name }),
   h('span', { class: 'due', text: countdown(ev.start_time) }),
   steps.has(ev.id) ? h('span', { class: 'steps', title: 'Checklist steps done', text: `${steps.get(ev.id)[0]}/${steps.get(ev.id)[1]}` }) : null,
-  h('span', { class: 'sub', text: `${ev.short ? ev.short + ' · ' : ''}${new Date(ev.start_time * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` })))));
+  h('span', { class: 'sub', text: `${ev.short ? ev.short + ' · ' : ''}${new Date(ev.start_time * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` })));
 }
+
+/* ---------- Today: what's now, what's next, what's due and the study plan (plan.rs) ---------- */
+const plainName = (s) => s.replace(/\s+is due$/i, '');
+async function loadToday() {
+  const now = Math.floor(Date.now() / 1000), day0 = startOfDay(new Date()), day1 = Math.floor(addDays(day0, 1) / 1000);
+  $('#td-title').textContent = day0.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+  let evs;
+  const [plan, counts, timer] = await Promise.all([invoke('study_plan').catch(() => []), invoke('subtask_counts').catch(() => []), invoke('focus_get').catch(() => null)]);
+  try { evs = await listEvents({ from: Math.floor(day0 / 1000), to: now + 7 * 86400 }); }
+  catch (e) { $('#td-next').textContent = 'Could not load today'; $('#td-sub').textContent = errText(e); return; }
+  const studying = timer && timer.phase !== 'idle';
+
+  // the day in order: classes, tests and events, with the planned study hours between them
+  const items = [
+    ...evs.filter((e) => !isDeadline(e) && e.start_time < day1).map((ev) => ({ ev, start: ev.all_day ? 0 : ev.start_time, end: ev.end_time })),
+    ...plan.filter((b) => b.start < day1).map((b) => ({ b, start: b.start, end: b.end })),
+  ].sort((a, b) => a.start - b.start);
+  const timed = items.filter((i) => i.ev && !i.ev.all_day);
+  const cur = timed.find((i) => i.start <= now && i.end > now), next = timed.find((i) => i.start > now);
+  const label = (i) => { const code = i.ev.short.split(' ')[0]; return code && !i.ev.name.includes(code) ? `${code} ${i.ev.name}` : i.ev.name; };
+  $('#td-next').textContent = cur ? `${label(cur)} until ${fmtTime(cur.end)}` : next ? `${label(next)} at ${fmtTime(next.start)}` : timed.length ? 'Done with classes for today' : 'Nothing on your schedule today';
+  $('#td-sub').textContent = cur ? (next ? `Then ${label(next)} at ${fmtTime(next.start)}.` : 'That is the last one today.') : next ? `Starts in ${countdown(next.start)}.` : plan.some((b) => b.start < day1) ? 'You still have study time planned below.' : '';
+  $('#td-line').replaceChildren(...(items.length ? items.map((i) => i.b
+    ? h('li', { class: 'td-item study' }, h('span', { class: 'time', text: fmtTime(i.start) }),
+      h('span', { class: 'what' }, h('b', { text: `Study ${i.b.course}`.trim() }), h('span', { text: `for ${plainName(i.b.title)}` })),
+      studying ? null : h('button', { class: 'btn', text: 'Start now', 'aria-label': `Start studying ${i.b.course} now`, onclick: () => startBlock(i.b) }))
+    : h('li', { class: `td-item ${kind(i.ev)}${i.end <= now && !i.ev.all_day ? ' past' : ''}${i === cur ? ' now' : ''}` }, h('span', { class: 'time', text: i.ev.all_day ? 'All day' : fmtTime(i.start) }),
+      h('button', { class: 'what', onclick: () => openEditor(i.ev) }, h('b', { text: i.ev.name }), h('span', { text: [i.ev.short !== i.ev.name && i.ev.short, i.ev.all_day ? '' : `until ${fmtTime(i.end)}`].filter(Boolean).join(' · ') }))))
+    : [h('li', { class: 'empty small' }, h('span', { text: 'A free day. Add an event with N, or start a study session.' }))]));
+
+  const due = evs.filter((e) => (isDeadline(e) || kind(e) === 'exam') && e.start_time > now).sort((a, b) => a.done - b.done || a.start_time - b.start_time).slice(0, 6);
+  const steps = new Map(counts.map(([id, d, t]) => [id, [d, t]]));
+  $('#td-due').replaceChildren(...(due.length ? due.map((ev) => dueRow(ev, now, steps)) : [h('li', { class: 'help', text: 'Nothing due in the next 7 days.' })]));
+
+  const later = plan.filter((b) => b.start >= day1).slice(0, 6);
+  $('#td-plan').replaceChildren(...(later.length ? later.map((b) => h('li', {},
+    h('span', { class: 'time', text: new Date(b.start * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) }),
+    h('span', {}, b.course && !b.title.toUpperCase().includes(b.course) ? h('b', { text: `${b.course} ` }) : null, plainName(b.title)))) : [h('li', { class: 'help', text: $('#plan-on').checked ? 'Nothing else to plan for the next days.' : 'Turned off in Settings → Calendar.' })]));
+}
+// starts the study timer for a planned hour
+async function startBlock(b) {
+  $('#focus-course').value = b.course;
+  await invoke('set_setting', { key: 'focus_course', value: b.course }).catch(() => {});
+  await focusDo('start');
+  showView('focus');
+}
+let tdWxAt = 0;
+async function loadTodayWeather() {
+  if (state.view !== 'today' || Date.now() - tdWxAt < 30 * 60e3) return;
+  tdWxAt = Date.now();
+  const r = await invoke('weather_get').catch(() => null), b = $('#td-wx');
+  if (!r) { tdWxAt = 0; b.hidden = true; return; } // no city yet, or offline
+  const c = r.forecast.current, [icon, desc] = wx(c.weather_code, !c.is_day);
+  b.replaceChildren(svg(icon), `${Math.round(c.temperature_2m)}° ${r.warnings[0]?.text || desc}`);
+  b.hidden = false;
+}
+$('#td-wx').addEventListener('click', () => showView('weather'));
+invoke('get_setting', { key: 'plan_on' }).then((v) => { $('#plan-on').checked = v !== '0'; }).catch(() => {});
+$('#plan-on').addEventListener('change', (e) => invoke('set_setting', { key: 'plan_on', value: e.target.checked ? '1' : '0' }).catch(() => {}));
+setInterval(() => { if (state.view === 'today' && !document.hidden) { loadToday(); loadTodayWeather(); } }, 60000);
 
 /* ---------- schedule (weekly timetable) ---------- */
 state.week = weekStartOf(new Date());
@@ -1064,7 +1129,7 @@ $('#focus-pause').addEventListener('click', () => focusDo(focus?.left > 0 ? 'res
 $('#focus-skip').addEventListener('click', () => focusDo('skip'));
 $('#focus-stop').addEventListener('click', () => focusDo('stop'));
 for (const id of ['#focus-study', '#focus-break']) $(id).addEventListener('change', () => focusDo('settings'));
-listen('focus', loadFocus).catch(() => {});
+listen('focus', () => { loadFocus(); if (state.view === 'today') loadToday(); }).catch(() => {});
 
 /* ---------- weekly study goal + what to study next ---------- */
 let studyGoal = 10;
@@ -1871,7 +1936,7 @@ window.addEventListener('focus', checkNewDay);
   const apply = (off) => {
     for (const b of $$('.rail-btn')) b.hidden = off.includes(b.dataset.view);
     for (const x of boxes) x.checked = !off.includes(x.dataset.tab);
-    if (off.includes(state.view)) showView(['calendar', 'schedule', 'focus', 'weather', 'settings'].find((v) => !off.includes(v)));
+    if (off.includes(state.view)) showView(['today', 'calendar', 'schedule', 'focus', 'weather', 'settings'].find((v) => !off.includes(v)));
   };
   invoke('get_setting', { key: 'hidden_tabs' }).then((v) => apply((v || '').split(',').filter(Boolean))).catch(() => {});
   for (const x of boxes) x.addEventListener('change', () => {
@@ -1945,5 +2010,7 @@ invoke('app_version').then((v) => {
 
 // a fresh window starts undocked, whatever tab the last one closed on
 invoke('mini_view', { view: state.view, docked: isDocked() }).catch(() => {});
+loadToday();
+loadTodayWeather();
 // opened from a notification click while Pixie had no window: start on that tab
 if (window.__BOOT?.goto) showView(window.__BOOT.goto);

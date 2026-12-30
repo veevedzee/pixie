@@ -3,6 +3,7 @@ mod db;
 mod update;
 mod moodle_sync;
 mod outlook;
+mod plan;
 mod ticker;
 mod focus;
 mod weather;
@@ -377,6 +378,7 @@ pub fn run() {
             db::set_subtask,
             db::delete_subtask,
             ticker::test_briefing,
+            plan::study_plan,
             focus::focus_get,
             focus::focus_sessions,
             focus::focus_delete,

@@ -75,6 +75,11 @@ fn edge() -> Option<std::path::PathBuf> {
         .find(|p| p.exists())
 }
 
+/// Edge names normal browser windows "Page - Microsoft Edge"; app windows (--app) carry only the page title.
+fn is_app_title(title: &str) -> bool {
+    !title.is_empty() && !title.trim_end().ends_with("Edge")
+}
+
 /// Returns the window we own, launching Edge and waiting for its new window if needed.
 fn ensure(id: usize) -> Result<isize, String> {
     // One launch at a time: two quick dock requests must not open two windows.
@@ -144,7 +149,11 @@ fn ensure(id: usize) -> Result<isize, String> {
     cmd.arg(format!("--app={url}")).spawn().map_err(|e| e.to_string())?;
     for _ in 0..100 {
         std::thread::sleep(std::time::Duration::from_millis(150));
-        if let Some(n) = windows_titled("").into_iter().find(|w| !before.contains(w) && !text(*w as HWND, false).is_empty()) {
+        if let Some(n) = windows_titled("").into_iter().find(|w| {
+            // not a browser window, another program, or one of Edge's own popups that opened at the same moment
+            // shortcut: another Edge web app opened in the same second still matches, compare its app id if that ever happens
+            !before.contains(w) && is_app_title(&text(*w as HWND, false)) && is_edge(*w as HWND) && unsafe { GetWindow(*w as HWND, GW_OWNER) }.is_null()
+        }) {
             if id == 2 && music_app().1 != url {
                 // the service was switched while this one was starting: close it and open the right one
                 CLOSED_MUSIC.store(n, Ordering::SeqCst);
@@ -683,6 +692,14 @@ fn edge_windows_any_titled(word: &str) -> Vec<isize> {
 mod tests {
     use super::*;
     use windows_sys::Win32::Graphics::Gdi::{DeleteObject, PtInRegion};
+
+    #[test]
+    fn normal_browser_windows_are_not_apps() {
+        assert!(is_app_title("open.spotify.com_/"));
+        assert!(is_app_title("Mail - Outlook"));
+        assert!(!is_app_title("New tab - Personal - Microsoft\u{200b} Edge"));
+        assert!(!is_app_title(""));
+    }
 
     #[test]
     fn corners_are_cut_in_steps() {

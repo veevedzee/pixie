@@ -46,6 +46,12 @@ code { font-size: var(--fs-sm); padding: 1px 5px; border-radius: 4px; background
 
 main { grid-row: 2; min-width: 0; min-height: 0; overflow: hidden; position: relative; }
 .rail { grid-row: 2; }
+/* short windows: tighter buttons, and scroll if they still do not fit, so Settings stays reachable */
+@media (max-height: 860px) and (min-width: 701px) {
+  .rail { overflow-y: auto; scrollbar-width: none; }
+  .rail-btn { flex: none; padding-block: 5px; gap: 2px; }
+  .rail .fox-mascot { flex: none; }
+}
 .view { display: flex; flex-direction: column; height: 100%; padding: var(--sp-5) var(--sp-5) var(--sp-4); gap: var(--sp-4); min-height: 0; }
 .settings { overflow-y: auto; }
 
@@ -619,7 +625,7 @@ input, textarea { caret-color: var(--accent-text); }
 .checklist span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .checklist .del { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 4px; }
 .checklist .del:hover { color: var(--danger); }
-.upnext-item .steps { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--surface-3); color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.upnext-item .steps { justify-self: start; padding: 0 6px; border-radius: 999px; background: var(--surface-3); color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .brief-row { align-items: center; margin-left: 28px; }
 .brief-row label { font-size: var(--fs-sm); color: var(--muted); }
 /* pet moods: a small speech bubble */
@@ -668,6 +674,31 @@ input, textarea { caret-color: var(--accent-text); }
 .restore-confirm[hidden] { display: none; }
 .restore-confirm p { margin: 0; }
 
+/* ---------- Today ---------- */
+.td-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: var(--sp-4); align-items: start; overflow-y: auto; max-width: 1240px; }
+.td-side { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.td-layout .panel { padding: var(--sp-5); min-width: 0; }
+.td-side h2 { margin: 0 0 var(--sp-3); font-size: var(--fs-lg); }
+.td-next { margin: 0 0 var(--sp-1); font: 700 1.75rem/1.2 var(--font-display); text-wrap: balance; }
+.td-wx { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.td-wx[hidden] { display: none; }
+.td-line, .td-plan { list-style: none; margin: var(--sp-5) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.td-item { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); padding: 10px var(--sp-3); border-radius: var(--radius); border: 1px solid transparent; background: color-mix(in srgb, var(--kind, var(--surface-3)) 16%, var(--surface-2)); }
+.td-item.class { --kind: var(--class-base); } .td-item.exam { --kind: var(--exam-base); } .td-item.allday { --kind: var(--allday-base); }
+.td-item.study { background: none; border: 1px dashed var(--border); }
+.td-item.now { border-color: var(--accent); }
+.td-item.past { opacity: 0.75; }
+.td-item .time, .td-plan .time { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.td-item .what { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+.td-item button.what { cursor: pointer; }
+.td-item button.what:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.td-item .what > span { color: var(--muted); font-size: var(--fs-sm); }
+.td-line .empty, .td-side .help { font-size: var(--fs-sm); }
+.td-plan { margin-top: var(--sp-3); gap: 6px; font-size: var(--fs-sm); }
+.td-plan li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--sp-2); }
+.td-plan li.help { display: block; }
+@media (max-width: 980px) { .td-layout { grid-template-columns: 1fr; } }
+
 /* ---------- grades & attendance ---------- */
 .gpa { font: 700 var(--fs-md) var(--font-display); color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .grades-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; max-width: 1240px; }
@@ -694,6 +725,16 @@ input, textarea { caret-color: var(--accent-text); }
 .icon-btn:hover { color: var(--text); background: var(--surface-3); }
 .icon-btn.arm { color: var(--on-accent); background: var(--accent); }
 .icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.marks { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+.mark { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); color: var(--muted); }
+.mark-box { display: flex; align-items: center; gap: var(--sp-2); }
+.mark-box input { width: 84px; font-size: var(--fs-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.final-line { margin: var(--sp-1) 0 0; }
+.need-list { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; font-variant-numeric: tabular-nums; }
+.need-list li { display: flex; flex-direction: column; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-3); font-size: var(--fs-sm); }
+.need-list li.no { background: none; color: var(--muted); }
+.single-marks summary { cursor: pointer; font-size: var(--fs-sm); color: var(--muted); }
+.single-marks[open] summary { margin-bottom: var(--sp-2); }
 .sub-h { margin: var(--sp-3) 0 0; font-size: var(--fs-md); }
 .att-limit { align-items: center; gap: var(--sp-2); }
 .att-todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

@@ -8,7 +8,11 @@ Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML, CSS and JavaScrip
 
 [![Pixie in 20 seconds (click for the video with sound)](docs/pixie-demo.gif)](docs/pixie-demo.mp4)
 
-![Pixie's month calendar with Moodle deadlines, classes and the Up next list](docs/screenshots/calendar.png)
+![Pixie's Today tab: the current class, the rest of the day with planned study hours, what's due soon and the study plan](docs/screenshots/today.png)
+
+| Calendar | Grades: what you need on the final |
+|---|---|
+| ![Month calendar with deadlines, classes and the Up next list](docs/screenshots/calendar.png) | ![Grades tab with coursework marks and the final mark needed for each letter](docs/screenshots/grades.png) |
 
 | Weekly schedule | Focus: study timer, tests and history |
 |---|---|
@@ -20,22 +24,25 @@ Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML, CSS and JavaScrip
 
 ## Features
 
+- **Today**: your current and next class, what's due soon, the weather and today's study plan on one page.
+- **Automatic study plan**: Pixie finds free hours before each deadline and test, and reminds you when it's time to study.
 - **Calendar** with month, week and agenda views. Syncs your Moodle deadlines and lets you add your own events, with checklists inside events.
 - **Quick add**: type `ECE212 quiz thu 10am` and it becomes an event.
 - **Schedule**: your weekly class timetable.
 - **Focus**: a study timer with history, weekly chart, streaks and time per course, an exam countdown, and an "Add a test" card.
+- **Grades**: type your coursework mark out of 60 and see what you need on the final (out of 40) for each grade, plus GPA and attendance.
 - **Inbox, WhatsApp, Courses and Music** tabs that dock Outlook on the web, WhatsApp Web, Moodle and your music app (Anghami, Spotify or Apple Music) inside Pixie (as Microsoft Edge app windows).
 - **Mini player** for what's playing, with play/pause/skip.
 - **Weather** with rain and storm alerts (Open-Meteo, no key needed).
 - **Morning briefing**: one notification with today's classes, what's due and the weather.
-- **Notifications** for new Moodle items, deadlines 24 hours ahead and classes.
+- **Notifications** for new Moodle items, deadlines (3 days, 24 hours and 3 hours ahead) and classes.
 - **Three themes** (Pumpkin Harvest, Liquid Glass, Minimal Slate), **Fox mode**, and desktop pets.
 - Turn off any tab you don't use in **Settings → Tabs**.
 - Lives in the system tray and can start with Windows.
 
 ## Try it in your browser
 
-**[Open the web demo](https://veevedzee.github.io/pixie/)**: calendar, schedule, quick add, checklists, study timer and history, test countdowns, weather, themes, Fox mode and pets, on a computer or phone.
+**[Open the web demo](https://veevedzee.github.io/pixie/)**: Today page, study plan, calendar, schedule, grades, quick add, checklists, study timer and history, test countdowns, weather, themes, Fox mode and pets, on a computer or phone.
 
 It's a demo. Your events are saved only in that browser (no account, nothing uploaded), and it starts with a made-up example week. Moodle sync, Outlook, WhatsApp, music apps, the mini player, the tray and Windows notifications are only in the Windows app. The web demo is built from the same `src/` frontend by `web/build.py`, with `web/backend.js` standing in for the Rust backend.
 
@@ -90,6 +97,7 @@ src-tauri/src/
   outlook_win.rs      docking Edge app windows into Pixie
   media.rs            now playing via Windows media controls
   focus.rs            study timer and history
+  plan.rs             automatic study plan and deadline reminders
   weather.rs          weather and alerts
   outlook.rs          Microsoft Graph sign-in (optional)
 docs/                 Azure setup, banner.py and the scripts that draw the pixel art

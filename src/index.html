@@ -26,7 +26,11 @@
   </header>
   <nav class="rail" aria-label="Main">
     <img class="logo" src="logo.png" alt="Pixie" width="36" height="36">
-    <button class="rail-btn" data-view="calendar" aria-current="page">
+    <button class="rail-btn" data-view="today" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5h17M6.5 18.5a5.5 5.5 0 0 1 11 0M12 6V3.5M4.8 11.3L3 9.8M19.2 11.3l1.8-1.5M9.5 21.5h5"/></svg>
+      <span>Today</span>
+    </button>
+    <button class="rail-btn" data-view="calendar">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
       <span>Calendar</span>
     </button>
@@ -70,7 +74,32 @@
 
   <main id="main">
     <div class="pets" id="pets" aria-label="Desktop pets"></div>
-    <section id="view-calendar" class="view" aria-labelledby="cal-title">
+    <section id="view-today" class="view" aria-labelledby="td-title">
+      <header class="toolbar">
+        <div class="toolbar-group"><h1 id="td-title" class="period-title"></h1></div>
+        <button class="btn td-wx" id="td-wx" hidden></button>
+      </header>
+      <div class="td-layout">
+        <section class="td-main panel" aria-labelledby="td-next">
+          <h2 id="td-next" class="td-next" aria-live="polite"></h2>
+          <p class="help" id="td-sub"></p>
+          <ol class="td-line" id="td-line"></ol>
+        </section>
+        <aside class="td-side">
+          <section class="panel" aria-labelledby="td-due-h">
+            <h2 id="td-due-h">Due soon</h2>
+            <ol class="upnext-list" id="td-due"></ol>
+          </section>
+          <section class="panel" aria-labelledby="td-plan-h">
+            <h2 id="td-plan-h">Study plan</h2>
+            <p class="help">Pixie finds free hours before each deadline and test, and reminds you when one starts.</p>
+            <ol class="td-plan" id="td-plan"></ol>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section id="view-calendar" class="view" hidden aria-labelledby="cal-title">
       <header class="toolbar">
         <div class="toolbar-group">
           <button class="btn icon" id="prev" aria-label="Previous period" title="Previous (←)">‹</button>
@@ -296,10 +325,11 @@
       <div class="grades-layout">
         <section class="card" aria-labelledby="g-courses">
           <h2 id="g-courses">Courses</h2>
-          <p class="help">Add each course and its marks as you get them. Weights are the % each piece counts for. Pixie works out where you stand and what you need on what's left.</p>
+          <p class="help">Each course is 60% coursework and 40% final. Type your coursework mark out of 60 and Pixie shows what you need on the final.</p>
           <form class="row wrap" id="course-add">
             <div class="field"><label for="course-code">Course</label><input id="course-code" list="course-list" maxlength="40" placeholder="ECE212" autocomplete="off" required></div>
             <div class="field"><label for="course-credits">Credits</label><input id="course-credits" type="number" min="0" max="12" step="0.5" value="3" required></div>
+            <div class="field"><label for="course-cw">Coursework / 60 <span class="opt">(optional)</span></label><input id="course-cw" type="number" min="0" max="60" step="any" placeholder="–"></div>
             <button class="btn primary" type="submit">Add course</button>
           </form>
           <div id="course-list-grades" class="course-cards"></div>
@@ -385,6 +415,7 @@
           <h2>Tabs</h2>
           <p class="help">Turn off the tabs you don't use. They disappear from the sidebar, and their app is closed. Turn them back on here any time.</p>
           <div class="tab-toggles" id="tab-toggles">
+            <label class="toggle"><input type="checkbox" data-tab="today" checked><span>Today</span></label>
             <label class="toggle"><input type="checkbox" data-tab="calendar" checked><span>Calendar</span></label>
             <label class="toggle"><input type="checkbox" data-tab="schedule" checked><span>Schedule</span></label>
             <label class="toggle"><input type="checkbox" data-tab="inbox" checked><span>Inbox (Outlook)</span></label>
@@ -410,6 +441,7 @@
           <h3>Week &amp; reminders</h3>
           <div class="field"><label for="class-reminder">Remind me before classes</label>
             <select id="class-reminder"><option value="0">Off</option><option value="5">5 min before</option><option value="10">10 min before</option><option value="15">15 min before</option><option value="30">30 min before</option><option value="60">1 hour before</option></select></div>
+          <label class="toggle"><input type="checkbox" id="plan-on" checked><span>Plan study time for me, and remind me before deadlines and tests</span></label>
           <div class="field"><label for="week-start">Week starts on</label>
             <select id="week-start"><option value="1">Monday</option><option value="0">Sunday</option></select></div>
           <label class="toggle"><input type="checkbox" id="hide-weekends"><span>Hide weekends in Week view</span></label>

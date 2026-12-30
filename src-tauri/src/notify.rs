@@ -2,7 +2,7 @@
 //! (tauri-plugin-notification can't report clicks on Windows, so the toast is shown directly.)
 use tauri::AppHandle;
 
-/// Shows a notification; clicking it opens Pixie on `tab` (a view name: calendar, schedule, focus, weather, settings).
+/// Shows a notification; clicking it opens Pixie on `tab` (a view name: today, calendar, schedule, focus, weather, settings).
 pub fn show(app: &AppHandle, title: &str, body: &str, tab: &'static str) -> Result<(), String> {
     #[cfg(windows)]
     {

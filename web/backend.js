@@ -115,6 +115,46 @@
     return out;
   }
 
+  /* ---------- study plan (same rules as src-tauri/src/plan.rs) ---------- */
+  const codeOf = (c) => (c || '').split(/[: ]/)[0].toUpperCase();
+  function testMinutes(title) {
+    if (/\b(project|report|assignment|submission|homework|hw)\b/i.test(title)) return null;
+    return /\bquiz(zes)?\b/i.test(title) ? 120 : /\b(exams?|midterms?|mid-terms?|finals?|tests?)\b/i.test(title) ? 240 : null;
+  }
+  function plan(t) {
+    const HOURS = [17, 18, 19, 20, 16, 15, 14, 21, 13, 12, 11, 10];
+    const evs = db.events.filter((e) => !e.deleted && e.end_time > t - 1 && e.start_time <= t + 14 * 86400).sort((a, b) => a.start_time - b.start_time);
+    const studied = {};
+    for (const s of db.sessions) if (s.course && s.started_at > t - 7 * 86400) studied[codeOf(s.course)] = (studied[codeOf(s.course)] || 0) + s.minutes;
+    const busy = evs.filter((e) => !e.all_day && e.end_time > e.start_time).map((e) => [e.start_time, e.end_time]);
+    const today = new Date(t * 1000); today.setHours(0, 0, 0, 0);
+    const at = (d, hr) => Math.floor(new Date(today.getFullYear(), today.getMonth(), today.getDate() + d, hr) / 1000);
+    const perDay = {}, out = [];
+    for (const e of evs) {
+      const test = testMinutes(e.title), due = e.start_time;
+      if (e.done || due <= t || / opens$/i.test(e.title) || !(test || (!e.all_day && due === e.end_time))) continue;
+      const code = codeOf(e.course), all = test || 120, used = Math.min(all, studied[code] || 0);
+      if (used) studied[code] -= used;
+      const n = Math.ceil((all - used) / 60), dd = new Date(due * 1000);
+      const last = Math.round((new Date(dd.getFullYear(), dd.getMonth(), dd.getDate()) - today) / 86400000), first = Math.max(0, last - (test ? 7 : 5)), mine = [];
+      for (let k = 0; k < n; k++) {
+        const want = first + Math.floor(k * (last - first) / n), days = [];
+        for (let d = want; d <= last; d++) days.push(d);
+        for (let d = want - 1; d >= first; d--) days.push(d);
+        let slot = null;
+        for (const spread of [true, false]) for (const d of days) {
+          if (slot || (spread && mine.includes(d)) || (perDay[d] || 0) >= 3) continue;
+          const hr = HOURS.find((x) => { const s = at(d, x); return s > t && s + 3600 <= due && !busy.some(([a, b]) => s < b && s + 3600 > a); });
+          if (hr) slot = [d, at(d, hr)];
+        }
+        if (!slot) break;
+        busy.push([slot[1], slot[1] + 3600]); perDay[slot[0]] = (perDay[slot[0]] || 0) + 1; mine.push(slot[0]);
+        out.push({ event_id: e.id, title: e.title, course: code, due, start: slot[1], end: slot[1] + 3600 });
+      }
+    }
+    return out.sort((a, b) => a.start - b.start);
+  }
+
   /* ---------- the command table ---------- */
   const R = {
     list_events: ({ from, to }) => db.events.filter((e) => !e.deleted && e.start_time < to && e.end_time >= from).sort((a, b) => a.start_time - b.start_time).map(pub),
@@ -146,6 +186,7 @@
     },
     set_subtask: ({ id, done }) => { const s = db.subtasks.find((x) => x.id === id); if (s) s.done = !!done; save(); return null; },
     delete_subtask: ({ id }) => { db.subtasks = db.subtasks.filter((x) => x.id !== id); save(); return null; },
+    study_plan: () => (S.plan_on === '0' ? [] : plan(now())),
     get_setting: ({ key }) => S[key] ?? null,
     set_setting: ({ key, value }) => { S[key] = value; save(); return null; },
     focus_get: () => focus(),

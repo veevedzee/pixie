@@ -112,7 +112,7 @@ async fn maybe_brief(app: &AppHandle) {
         let _ = db::put_setting(&c, "briefing_last", &today);
         briefing_text(&c, now.timestamp(), weather)
     };
-    let _ = crate::notify::show(app, "Good morning from Pixie", &body, "calendar");
+    let _ = crate::notify::show(app, "Good morning from Pixie", &body, "today");
 }
 
 /// Settings → "Send a test briefing".
@@ -120,13 +120,14 @@ async fn maybe_brief(app: &AppHandle) {
 pub async fn test_briefing(app: AppHandle) -> Result<(), String> {
     let weather = crate::weather::summary(&app).await;
     let body = briefing_text(&app.state::<AppState>().db.lock().unwrap(), db::now(), weather);
-    crate::notify::show(&app, "Good morning from Pixie", &body, "calendar")
+    crate::notify::show(&app, "Good morning from Pixie", &body, "today")
 }
 
 pub async fn run(app: AppHandle) {
     let cancel = app.state::<AppState>().cancel.clone();
     loop {
         tick(&app);
+        crate::plan::remind(&app);
         maybe_brief(&app).await;
         tokio::select! {
             _ = cancel.cancelled() => break,
