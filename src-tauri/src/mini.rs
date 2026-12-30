@@ -69,19 +69,27 @@ fn hwnd(w: &WebviewWindow) -> isize {
     w.hwnd().map(|h| h.0 as isize).unwrap_or(0)
 }
 
+/// Tabs with a docked app show the song in their own strip, so the mini player stays away there;
+/// on the desktop it comes back as soon as another app is in front.
+fn should_show(music: bool, desktop: bool, main_ok: bool, music_tab: bool, docked: bool, front: bool) -> bool {
+    music && if desktop { !(main_ok && docked && front) } else { main_ok && !music_tab && !docked }
+}
+
 /// Recomputes whether/where the mini player shows. Cheap; called on every relevant change.
 pub fn refresh(app: &AppHandle) {
     let (music, view) = STATE.lock().unwrap().clone();
     let desktop = desktop_mode(app);
     let main = app.get_webview_window("main");
     let main_ok = main.as_ref().is_some_and(|m| m.is_visible().unwrap_or(false) && !m.is_minimized().unwrap_or(true));
-    let show = music && if desktop {
-        !(main_ok && DOCKED.load(Ordering::SeqCst) && FRONT.load(Ordering::SeqCst))
-    } else {
-        main_ok && view != "anghami" && !DOCKED.load(Ordering::SeqCst)
-    };
+    let show = should_show(music, desktop, main_ok, view == "anghami", DOCKED.load(Ordering::SeqCst), FRONT.load(Ordering::SeqCst));
     let Some(mini) = app.get_webview_window("mini") else { return };
     if !show {
+        // Hidden the same way it's shown below: mini.hide() does nothing, because Tauri doesn't know it was shown.
+        #[cfg(windows)]
+        unsafe {
+            windows_sys::Win32::UI::WindowsAndMessaging::ShowWindow(hwnd(&mini) as _, windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE);
+        }
+        #[cfg(not(windows))]
         let _ = mini.hide();
         return;
     }
@@ -135,6 +143,15 @@ pub fn refresh(app: &AppHandle) {
     let _ = mini.show();
 }
 
+/// Pixie's window is about to be destroyed: unlink the attached mini player, or Windows destroys it too.
+pub fn release(app: &AppHandle) {
+    #[cfg(windows)]
+    if let Some(mini) = app.get_webview_window("mini") {
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+        unsafe { SetWindowLongPtrW(hwnd(&mini) as _, GWLP_HWNDPARENT, 0) };
+    }
+}
+
 /// All mini-window work runs on the main thread. Calling window APIs from background threads
 /// makes them wait on the main thread, which can deadlock while it waits on them.
 pub fn refresh_soon(app: &AppHandle) {
@@ -153,8 +170,13 @@ pub fn restack(app: &AppHandle) {
     // Pixie counts as "in front" only when its own window or a docked app is: touching the mini
     // player must not lift the docked app (e.g. Anghami) over your other windows.
     let pixie_front = fg == hwnd(&main) || crate::outlook_win::is_ours(fg);
-    if FRONT.swap(pixie_front, Ordering::SeqCst) != pixie_front && desktop_mode(app) && DOCKED.load(Ordering::SeqCst) {
+    // (nothing is in front for a moment while Windows switches apps: keep the last answer)
+    let front = if fg == 0 { FRONT.load(Ordering::SeqCst) } else { fg == hwnd(&main) || crate::outlook_win::is_docked_front(fg) };
+    if FRONT.swap(front, Ordering::SeqCst) != front && desktop_mode(app) && DOCKED.load(Ordering::SeqCst) {
         refresh(app);
+    }
+    if let Some(d) = crate::outlook_win::shown_docked() {
+        crate::outlook_win::watch_link_popup(d);
     }
     if crate::outlook_win::clip_lost() {
         let _ = crate::outlook_win::reposition(app);
@@ -201,9 +223,9 @@ pub async fn mini_report(app: AppHandle, music: bool) {
     }
 }
 
-/// From the main window: which tab is showing.
+/// From the main window: which tab is showing. Not async: quick tab clicks must arrive in order.
 #[tauri::command]
-pub async fn mini_view(app: AppHandle, view: String, docked: bool) {
+pub fn mini_view(app: AppHandle, view: String, docked: bool) {
     STATE.lock().unwrap().1 = view;
     DOCKED.store(docked, Ordering::SeqCst);
     refresh_soon(&app);
@@ -227,4 +249,21 @@ pub fn start(app: &AppHandle) {
         refresh_soon(&a);
     });
     tauri::async_runtime::spawn(keep_on_top(app.clone()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_show;
+
+    #[test]
+    fn stays_away_from_docked_tabs() {
+        // (music, desktop, main_ok, music_tab, docked, front)
+        assert!(!should_show(true, true, true, true, true, true)); // docked tab, Pixie in front
+        assert!(should_show(true, true, true, true, true, false)); // another app in front
+        assert!(should_show(true, true, true, false, false, true)); // calendar
+        assert!(should_show(true, true, false, true, true, true)); // Pixie minimized or in the tray
+        assert!(!should_show(true, false, true, false, true, false)); // attached to Pixie: never on docked tabs
+        assert!(should_show(true, false, true, false, false, true));
+        assert!(!should_show(false, true, true, false, false, false)); // no music
+    }
 }

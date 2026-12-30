@@ -95,6 +95,9 @@ fn ensure(id: usize) -> Result<isize, String> {
         // Reuse an Anghami that's already open: first the window playing the song Windows says
         // Anghami is playing (Anghami puts it in its window title), else Pixie's own instance.
         let playing = || {
+            if music_app().0 != "anghami" {
+                return None;
+            }
             let (title, artist) = crate::media::anghami_song()?;
             edge_windows_any_titled(&title).into_iter().find(|w| is_edge(*w as HWND) && (artist.is_empty() || text(*w as HWND, false).contains(&artist)))
         };
@@ -246,10 +249,22 @@ pub fn reposition(app: &AppHandle) -> Result<(), String> {
             // Edge would freeze Pixie. Stacking above Pixie is done by restack() instead.
             // ASYNCWINDOWPOS: don't wait for Edge to process the move.
             SetWindowPos(d as HWND, std::ptr::null_mut(), origin.x + x - left, origin.y + y - cap, full_w, full_h, SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER | SWP_ASYNCWINDOWPOS);
+            draw_frame(d as HWND, false);
             windows_sys::Win32::Graphics::Gdi::SetWindowRgn(d as HWND, stepped_region(left, cap, w, h), 1);
         }
     }
     Ok(())
+}
+
+/// Whether Windows itself paints the window's frame and Mica backdrop (Edge turns that on). Both
+/// ignore our clip, so left on they draw a title bar strip above the docked app and fill the cut corners.
+fn draw_frame(h: HWND, on: bool) {
+    use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMNCRP_DISABLED, DWMNCRP_USEWINDOWSTYLE, DWMSBT_MAINWINDOW, DWMSBT_NONE, DWMWA_NCRENDERING_POLICY, DWMWA_SYSTEMBACKDROP_TYPE};
+    let (policy, backdrop) = if on { (DWMNCRP_USEWINDOWSTYLE, DWMSBT_MAINWINDOW) } else { (DWMNCRP_DISABLED, DWMSBT_NONE) };
+    unsafe {
+        DwmSetWindowAttribute(h, DWMWA_NCRENDERING_POLICY as u32, &policy as *const _ as _, 4);
+        DwmSetWindowAttribute(h, DWMWA_SYSTEMBACKDROP_TYPE as u32, &backdrop as *const _ as _, 4);
+    }
 }
 
 /// A rectangle whose corners are cut in three square steps, matching the frame drawn in styles.css.
@@ -275,7 +290,7 @@ fn work_bottom(h: HWND) -> i32 {
     if unsafe { GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut m) } != 0 { m.rcWork.bottom } else { i32::MAX / 2 }
 }
 
-/// Chromium drops our clip when it redraws its own frame, which lets Edge's title bar show over Pixie's.
+/// Chromium can drop our clip, or turn the Windows-drawn frame back on, when it redraws its own frame.
 pub fn clip_lost() -> bool {
     use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, GetWindowRgn, RGN_ERROR};
     let Some(d) = shown_docked() else { return false };
@@ -283,7 +298,11 @@ pub fn clip_lost() -> bool {
         let rgn = CreateRectRgn(0, 0, 0, 0);
         let lost = GetWindowRgn(d as HWND, rgn) == RGN_ERROR as i32;
         DeleteObject(rgn);
-        lost && IsWindowVisible(d as HWND) != 0
+        use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMSBT_NONE, DWMWA_NCRENDERING_ENABLED, DWMWA_SYSTEMBACKDROP_TYPE};
+        let (mut frame, mut backdrop) = (0i32, DWMSBT_NONE);
+        DwmGetWindowAttribute(d as HWND, DWMWA_NCRENDERING_ENABLED as u32, &mut frame as *mut i32 as _, 4);
+        DwmGetWindowAttribute(d as HWND, DWMWA_SYSTEMBACKDROP_TYPE as u32, &mut backdrop as *mut _ as _, 4);
+        (lost || frame != 0 || backdrop != DWMSBT_NONE) && IsWindowVisible(d as HWND) != 0
     }
 }
 
@@ -313,6 +332,8 @@ fn undock(id: usize) {
         return;
     }
     let dh = d as HWND;
+    draw_frame(dh, true);
+    blank_link_popup(d, false);
     unsafe {
         ShowWindow(dh, SW_HIDE);
         SetWindowLongPtrW(dh, GWLP_HWNDPARENT, 0);
@@ -453,6 +474,7 @@ pub fn init(app: &AppHandle) {
         };
         if alive(h) && text(h as HWND, true) == "Chrome_WidgetWin_1" && ours_looking && is_edge(h as HWND) {
             OURS[id].store(h, Ordering::SeqCst);
+            draw_frame(h as HWND, true);
             unsafe {
                 SetWindowLongPtrW(h as HWND, GWLP_HWNDPARENT, 0);
                 windows_sys::Win32::Graphics::Gdi::SetWindowRgn(h as HWND, std::ptr::null_mut(), 0);
@@ -473,6 +495,78 @@ pub fn hide_shown_docked() {
             unsafe { ShowWindow(d as HWND, SW_HIDE) };
         }
     }
+}
+
+/// Edge shows a link's address in a small click-through window at the bottom left while you hover it.
+/// It reuses that one window, so an empty clip keeps it invisible; `blank: false` brings it back.
+pub fn blank_link_popup(docked: isize, blank: bool) {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, GetWindowRgn, SetWindowRgn, NULLREGION};
+    struct Ctx(isize, RECT, bool);
+    unsafe extern "system" fn cb(h: HWND, l: LPARAM) -> i32 {
+        unsafe {
+            let c = &*(l as *const Ctx);
+            let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+            let popup = GetWindow(h, GW_OWNER) as isize == c.0
+                && GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TRANSPARENT as isize != 0
+                && GetWindowRect(h, &mut r) != 0
+                && (r.left - c.1.left).abs() <= 24
+                && (r.bottom - c.1.bottom).abs() <= 24;
+            if popup {
+                let rgn = CreateRectRgn(0, 0, 0, 0);
+                let blanked = GetWindowRgn(h, rgn) == NULLREGION as i32;
+                if c.2 && !blanked {
+                    SetWindowRgn(h, rgn, 1); // Windows owns rgn from here
+                } else {
+                    DeleteObject(rgn);
+                    if !c.2 {
+                        SetWindowRgn(h, std::ptr::null_mut(), 1);
+                    }
+                }
+            }
+        }
+        1
+    }
+    unsafe {
+        let mut c = Ctx(docked, std::mem::zeroed(), blank);
+        if GetWindowRect(docked as HWND, &mut c.1) != 0 {
+            let thread = GetWindowThreadProcessId(docked as HWND, std::ptr::null_mut());
+            EnumThreadWindows(thread, Some(cb), &mut c as *mut _ as LPARAM);
+        }
+    }
+}
+
+/// Keeps the docked app's link popup blank: Edge drops the clip whenever it resizes the popup, so
+/// react to its show and resize events too. Main thread only (events arrive on the hooking thread).
+pub fn watch_link_popup(docked: isize) {
+    use std::sync::atomic::AtomicU32;
+    use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
+    static THREAD: AtomicU32 = AtomicU32::new(0);
+    static HOOK: AtomicIsize = AtomicIsize::new(0);
+    unsafe extern "system" fn changed(_: HWINEVENTHOOK, _: u32, h: HWND, object: i32, _: i32, _: u32, _: u32) {
+        if object == OBJID_WINDOW {
+            if let Some(d) = shown_docked().filter(|d| unsafe { GetWindow(h, GW_OWNER) } as isize == *d) {
+                blank_link_popup(d, true);
+            }
+        }
+    }
+    unsafe {
+        let mut pid = 0;
+        let thread = GetWindowThreadProcessId(docked as HWND, &mut pid);
+        if thread != 0 && THREAD.swap(thread, Ordering::SeqCst) != thread {
+            let hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, std::ptr::null_mut(), Some(changed), pid, thread, WINEVENT_OUTOFCONTEXT);
+            let old = HOOK.swap(hook as isize, Ordering::SeqCst);
+            if old != 0 {
+                UnhookWinEvent(old as HWINEVENTHOOK);
+            }
+        }
+    }
+    blank_link_popup(docked, true);
+}
+
+/// Is this window the shown docked app, or one of its own menus or dialogs?
+pub fn is_docked_front(h: isize) -> bool {
+    h != 0 && shown_docked().is_some_and(|d| d == h || unsafe { GetAncestor(h as HWND, GA_ROOTOWNER) } as isize == d)
 }
 
 /// The docked window currently shown over Pixie, if any.

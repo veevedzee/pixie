@@ -1943,5 +1943,7 @@ invoke('app_version').then((v) => {
   setTimeout(() => check(true), 15000); // quietly, a little after launch
 }).catch(() => {});
 
+// a fresh window starts undocked, whatever tab the last one closed on
+invoke('mini_view', { view: state.view, docked: isDocked() }).catch(() => {});
 // opened from a notification click while Pixie had no window: start on that tab
 if (window.__BOOT?.goto) showView(window.__BOOT.goto);

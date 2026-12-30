@@ -112,6 +112,7 @@ pub(crate) fn open_window(app: &AppHandle) {
                             app2.exit(0);
                         } else {
                             outlook_win::close_docked();
+                            mini::release(&app2);
                         }
                     }
                     // Pixie came to the front: lift its docked apps and mini player right away
@@ -166,6 +167,8 @@ async fn set_window_effect(app: AppHandle, window: WebviewWindow, theme: String,
             // inner size, because that's what set_size() sets: the outer one made the window grow each time
             *REBUILD_AT.lock().unwrap() = Some((p, z, window.is_maximized().unwrap_or(false)));
         }
+        let a = app.clone();
+        let _ = app.run_on_main_thread(move || mini::release(&a));
         let _ = window.destroy();
         // give the old window time to go away, or open_window would find and reuse it
         tokio::time::sleep(std::time::Duration::from_millis(400)).await;
