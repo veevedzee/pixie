@@ -81,7 +81,6 @@ function showView(v) {
   $$('.rail-btn').forEach((b) => (b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   for (const s of $$('.view')) s.hidden = s.id !== `view-${v}`;
   hideWebExcept(v);
-  invoke('mini_view', { view: v }).catch(() => {}); // the mini player hides on the Music tab
   if (v === 'inbox') loadMail(true);
   if (v === 'whatsapp') loadWhatsApp();
   if (v === 'focus') loadFocus();
@@ -263,7 +262,7 @@ async function refreshSyncLine() {
   } catch { line.textContent = ''; }
 }
 
-function refreshAll() { loadEvents(); if (state.view === 'schedule') loadSchedule(); }
+function refreshAll() { loadEvents(); if (isDocked()) loadNextClass(); if (state.view === 'schedule') loadSchedule(); }
 
 /* ---------- up next ---------- */
 function countdown(ts) {
@@ -528,7 +527,6 @@ document.addEventListener('keydown', (e) => {
 const OWA = 'https://outlook.office.com/mail/';
 const openExt = (url) => invoke('open_external', { url }).catch(() => {});
 const openOutlook = () => invoke('web_open', { id: 0 }).catch(() => openExt(OWA));
-$('#open-owa').addEventListener('click', openOutlook);
 $('#open-outlook-big').addEventListener('click', openOutlook);
 $('#refresh-mail').addEventListener('click', () => loadMail());
 
@@ -538,6 +536,7 @@ function showOutlookCard(on) {
   $('#outlook-host').hidden = !on || !embedOutlook;
   $('#inbox-panel').hidden = on;
   $('#refresh-mail').hidden = on;
+  if (state.view === 'inbox') setDocked(on && embedOutlook);
 }
 
 function mailState(title, text, ...actions) {
@@ -854,20 +853,55 @@ const WEB = [{ view: 'inbox', host: '#outlook-host', embed: false }, { view: 'wh
 let webLeave = 'hide';
 function dockWeb(id) {
   const w = WEB[id], host = $(w.host);
-  if (!w.embed || host.hidden || state.view !== w.view) return;
-  // Cover the whole content area (everything right of the sidebar, below the title bar);
-  // Anghami sits under the mini player instead.
-  const r = (w.under ? host : $('#main')).getBoundingClientRect(), s = devicePixelRatio;
-  invoke('web_dock', { id, x: Math.round(r.left * s), y: Math.round(r.top * s), w: Math.round(r.width * s), h: Math.round(r.height * s) })
+  if (!w.embed || w.out || host.hidden || state.view !== w.view) return;
+  // Inside the 2px pixel frame; the window's corners are cut in the same 4px steps (.outlook-host in styles.css).
+  const r = host.getBoundingClientRect(), s = devicePixelRatio;
+  const x = Math.round((r.left + 2) * s), y = Math.round((r.top + 2) * s);
+  invoke('web_dock', { id, x, y, w: Math.round((r.right - 2) * s) - x, h: Math.round((r.bottom - 2) * s) - y, step: Math.round(4 * s) })
     .catch((err) => host.replaceChildren(h('p', { class: 'help', text: `Couldn't show it here: ${errText(err)}` })));
 }
 const dockOutlook = () => dockWeb(0);
+const webName = (id) => ['Outlook', 'WhatsApp', musicName(), 'Moodle'][id];
+function dockBack(id) {
+  WEB[id].out = false;
+  $(WEB[id].host).replaceChildren(h('p', { class: 'help', text: `Opening ${webName(id)}…` }));
+  dockWeb(id);
+}
+// "Open in its own window": the frame stays, with a way to bring the app back.
+async function popOut(id) {
+  const w = WEB[id], host = $(w.host);
+  w.out = w.embed;
+  if (w.embed) host.replaceChildren(h('div', { class: 'ds-out' }, h('p', { class: 'help', text: `${webName(id)} is open in its own window.` }), h('button', { class: 'btn', text: 'Show it here', onclick: () => dockBack(id) })));
+  try { await invoke('web_open', { id }); }
+  catch (e) { w.out = false; (host.hidden ? $('#co-help') : host).replaceChildren(h('span', { class: 'help', text: errText(e) })); }
+}
+for (const [btn, id] of [['#open-owa', 0], ['#open-wa', 1], ['#ag-open', 2], ['#co-open', 3]]) $(btn).addEventListener('click', () => popOut(id));
 function hideWebExcept(view) {
   // Anghami is never closed on leaving: that would stop the music.
   WEB.forEach((w, id) => { if (w.view !== view) invoke('web_hide', { id, mode: id === 2 && webLeave === 'close' ? 'hide' : webLeave }).catch(() => {}); });
-  document.documentElement.dataset.docked = WEB.some((w) => w.view === view && w.embed && !w.under) ? '1' : '0';
+  WEB.forEach((w, id) => { if (w.view !== view && w.out) dockBack(id); }); // docks again next time the tab opens
+  setDocked(WEB.some((w) => w.view === view && w.embed));
 }
-new ResizeObserver(() => WEB.forEach((_, id) => dockWeb(id))).observe($('#main'));
+function setDocked(on) {
+  document.documentElement.dataset.docked = on ? '1' : '0';
+  invoke('mini_view', { view: state.view, docked: on }).catch(() => {}); // the strip stands in for the mini player
+  if (on) loadNextClass();
+}
+WEB.forEach((w, id) => new ResizeObserver(() => dockWeb(id)).observe($(w.host)));
+
+/* ---------- the strip under docked apps: next class (the song part is in pollMusic) ---------- */
+async function loadNextClass() {
+  const now = Math.floor(Date.now() / 1000);
+  const evs = await listEvents({ from: now, to: now + 7 * 86400 }).catch(() => []);
+  const ev = evs.filter((e) => kind(e) === 'class' && e.start_time > now).sort((a, b) => a.start_time - b.start_time)[0];
+  const code = (ev?.short || '').split(' ')[0];
+  $('#ds-next').textContent = ev ? `${code && !ev.name.includes(code) ? code + ' ' : ''}${ev.name} at ${fmtTime(ev.start_time)}` : 'No classes this week';
+  if (!ev) return ($('#ds-when').textContent = '');
+  const at = new Date(ev.start_time * 1000), days = Math.round((startOfDay(at) - startOfDay(new Date())) / 86400000);
+  $('#ds-when').textContent = `${ev.course ? 'Next class' : 'Next up'}, ${['today', 'tomorrow'][days] || at.toLocaleDateString([], { weekday: 'long' })}`;
+}
+const isDocked = () => document.documentElement.dataset.docked === '1';
+setInterval(() => { if (isDocked()) loadNextClass(); }, 60000);
 
 function loadWhatsApp() {
   $('#wa-card').hidden = WEB[1].embed;
@@ -875,7 +909,6 @@ function loadWhatsApp() {
   if (WEB[1].embed) dockWeb(1); else openWa();
 }
 const openWa = () => invoke('web_open', { id: 1 }).catch(() => {});
-$('#open-wa').addEventListener('click', openWa);
 $('#open-wa-big').addEventListener('click', openWa);
 
 for (const [box, key, apply] of [
@@ -1374,10 +1407,10 @@ function drawPlayer() {
   const s = ag.scale, n = ag.now;
   plCtx.clearRect(0, 0, plCanvas.width, plCanvas.height);
   const X = 132, END = 276;
-  ptext('ANGHAMI', X, 30, PCOL.label, 140);
+  ptext(musicName(), X, 30, PCOL.label, 140);
   if (!n || !n.found || !n.title) {
     ptext('NOTHING PLAYING', X, 46, PCOL.title, 144);
-    ptext('PICK A SONG IN ANGHAMI', X, 57, PCOL.artist, 144);
+    ptext(`PICK A SONG IN ${musicName()}`, X, 57, PCOL.artist, 144);
   } else {
     ptext(n.title, X, 46, PCOL.title, 144);
     ptext(n.artist || '', X, 57, PCOL.artist, 144);
@@ -1403,6 +1436,12 @@ async function pollMusic() {
   $('#pl-play-img').src = playing ? 'sprites/music/btn_pause.png' : 'sprites/music/btn_play.png';
   $('#pl-play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
   const t = n?.found && n.title ? `${n.title}${n.artist ? ' by ' + n.artist : ''}` : 'Nothing playing';
+  $('#ds-title').textContent = n?.found && n.title ? n.title : 'Nothing playing';
+  $('#ds-artist').textContent = n?.found && n.title ? n.artist || '' : '';
+  $('#ds-btns').hidden = !(n?.found && n.title);
+  $('#ds-fox').src = $('#pl-fox').src;
+  $('#ds-play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  $('#ds-play img').src = $('#pl-play-img').src;
   if (t !== ag.lastTitle) { ag.lastTitle = t; $('#pl-live').textContent = t; }
   window.pixieMusic?.(playing);
   if (n?.found && n.title) ag.lastSeen = Date.now();
@@ -1430,14 +1469,33 @@ setInterval(() => {
   }
 }, 420);
 // Poll: every 1.5 s when a player is on screen, every 5 s otherwise (for the sidebar Pixie's headphones).
-(function loop() { pollMusic().finally(() => setTimeout(loop, state.view === 'anghami' ? 1500 : 5000)); })();
+(function loop() { pollMusic().finally(() => setTimeout(loop, state.view === 'anghami' || isDocked() ? 1500 : 5000)); })();
 
 const musicDo = async (action) => { await invoke('media_control', { action }).catch(() => {}); setTimeout(pollMusic, 350); };
 $('#pl-play').addEventListener('click', () => musicDo('toggle'));
 $('#pl-next').addEventListener('click', () => musicDo('next'));
 $('#pl-prev').addEventListener('click', () => musicDo('prev'));
+for (const b of $$('#ds-btns button')) b.addEventListener('click', () => musicDo(b.dataset.do));
+// Which service the Music tab opens (Settings → Web apps).
+const musicName = () => $('#music-app').selectedOptions[0].text;
+const nameMusic = () => {
+  for (const el of $$('[data-music-name]')) el.textContent = musicName();
+  for (const b of $$('#music-switch button')) b.setAttribute('aria-pressed', b.dataset.music === $('#music-app').value);
+  drawPlayer();
+};
+invoke('get_setting', { key: 'music_app' }).then((v) => { if (v) { $('#music-app').value = v; nameMusic(); } }).catch(() => {});
+$('#music-app').addEventListener('change', async (e) => {
+  nameMusic();
+  await invoke('set_setting', { key: 'music_app', value: e.target.value }).catch(() => {});
+  await invoke('web_hide', { id: 2, mode: 'close' }).catch(() => {}); // one service at a time
+  dockBack(2);
+});
+for (const b of $$('#music-switch button')) b.addEventListener('click', () => {
+  if ($('#music-app').value === b.dataset.music) return;
+  $('#music-app').value = b.dataset.music;
+  $('#music-app').dispatchEvent(new Event('change'));
+});
 const openAnghami = () => invoke('web_open', { id: 2 }).catch(() => {});
-$('#ag-open').addEventListener('click', openAnghami);
 $('#ag-open-big').addEventListener('click', openAnghami);
 function loadAnghami() {
   $('#ag-host').hidden = !WEB[2].embed;
@@ -1503,7 +1561,6 @@ $('#mini-reset').addEventListener('click', () => {
   miniSet('mini_body', MINI_DEFAULT.mini_body); miniSet('mini_accent', MINI_DEFAULT.mini_accent);
 });
 listen('goto', (e) => showView(e.payload)).catch(() => {});
-invoke('mini_view', { view: state.view }).catch(() => {});
 
 /* Month cells share the height evenly; hide the events that don't fit and say how many. */
 function fitMonth() {
@@ -1650,7 +1707,6 @@ $('#brief-test').addEventListener('click', () => invoke('test_briefing').catch((
 
 /* ---------- Courses: Moodle docked like Outlook ---------- */
 const openMoodle = () => invoke('web_open', { id: 3 }).catch((e) => { $('#co-help').textContent = errText(e); });
-$('#co-open').addEventListener('click', openMoodle);
 $('#co-open-big').addEventListener('click', openMoodle);
 function loadCourses() {
   $('#co-card').hidden = WEB[3].embed;

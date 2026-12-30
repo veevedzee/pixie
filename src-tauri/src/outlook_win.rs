@@ -6,19 +6,37 @@ use tauri::{AppHandle, Manager};
 use windows_sys::Win32::Foundation::{HWND, LPARAM};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-/// (url, word in the window title) per app id: 0 = Outlook, 1 = WhatsApp, 2 = Anghami.
+/// (url, word in the window title) per app id: 0 = Outlook, 1 = WhatsApp, 2 = Music, 3 = Moodle.
 pub const APPS: [(&str, &str); 4] = [
     ("https://outlook.office.com/mail/", "Outlook"),
     ("https://web.whatsapp.com/", "WhatsApp"),
-    ("https://play.anghami.com/", "Anghami"),
+    ("", "Music"), // the service picked in Settings: see music_app()
     ("", "Moodle"), // address comes from the user's Moodle link: see moodle_home()
 ];
+
+/// Music services for id 2: (saved name, also how Windows names its media session; url; window title word).
+const MUSIC: [(&str, &str, &str); 3] = [
+    ("anghami", "https://play.anghami.com/", "Anghami"),
+    ("spotify", "https://open.spotify.com/", "Spotify"),
+    ("applemusic", "https://music.apple.com/", "Apple Music"),
+];
+
+/// The music service picked in Settings (Anghami until changed).
+pub fn music_app() -> (&'static str, &'static str, &'static str) {
+    let saved = APP.get().and_then(|a| crate::db::setting(&a.state::<crate::AppState>().db.lock().unwrap(), "music_app"));
+    MUSIC.into_iter().find(|m| Some(m.0) == saved.as_deref()).unwrap_or(MUSIC[0])
+}
+
+/// The music window closed last: it lingers for a moment, and must not be reused after switching service.
+static CLOSED_MUSIC: AtomicIsize = AtomicIsize::new(0);
 
 /// The window we launched per app (0 = none). Only these are ever hidden or docked, never a normal browser window.
 static OURS: [AtomicIsize; 4] = [AtomicIsize::new(0), AtomicIsize::new(0), AtomicIsize::new(0), AtomicIsize::new(0)];
 static DOCKED: [AtomicBool; 4] = [AtomicBool::new(false), AtomicBool::new(false), AtomicBool::new(false), AtomicBool::new(false)];
 static SHOWN: [AtomicBool; 4] = [AtomicBool::new(false), AtomicBool::new(false), AtomicBool::new(false), AtomicBool::new(false)];
 static RECT: Mutex<[(i32, i32, i32, i32); 4]> = Mutex::new([(0, 0, 0, 0); 4]);
+/// Size of one corner step of the pixel frame, in px.
+static STEP: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 
 fn id_ok(id: usize) -> Result<usize, String> {
     if id < APPS.len() { Ok(id) } else { Err("unknown app".into()) }
@@ -61,25 +79,32 @@ fn edge() -> Option<std::path::PathBuf> {
 fn ensure(id: usize) -> Result<isize, String> {
     // One launch at a time: two quick dock requests must not open two windows.
     static LAUNCH: Mutex<()> = Mutex::new(());
-    let _guard = LAUNCH.lock().unwrap_or_else(|e| e.into_inner());
+    let guard = LAUNCH.lock().unwrap_or_else(|e| e.into_inner());
     let h = OURS[id].load(Ordering::SeqCst);
     if alive(h) {
         return Ok(h);
     }
     if id == 2 {
+        // a service that was just switched off needs a moment to close
+        for _ in 0..20 {
+            if !alive(CLOSED_MUSIC.load(Ordering::SeqCst)) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
         // Reuse an Anghami that's already open: first the window playing the song Windows says
         // Anghami is playing (Anghami puts it in its window title), else Pixie's own instance.
         let playing = || {
             let (title, artist) = crate::media::anghami_song()?;
             edge_windows_any_titled(&title).into_iter().find(|w| is_edge(*w as HWND) && (artist.is_empty() || text(*w as HWND, false).contains(&artist)))
         };
-        if let Some(h) = playing().or_else(|| anghami_windows().first().copied()) {
+        if let Some(h) = playing().or_else(|| anghami_windows().first().copied()).filter(|h| *h != CLOSED_MUSIC.load(Ordering::SeqCst)) {
             OURS[id].store(h, Ordering::SeqCst);
             remember(id, h);
             return Ok(h);
         }
     }
-    let (url, word) = APPS[id];
+    let (url, word) = if id == 2 { let m = music_app(); (m.1, m.2) } else { APPS[id] };
     let home;
     let url = if id == 3 {
         home = moodle_home().ok_or("Add your Moodle calendar link in Settings first")?;
@@ -117,6 +142,13 @@ fn ensure(id: usize) -> Result<isize, String> {
     for _ in 0..100 {
         std::thread::sleep(std::time::Duration::from_millis(150));
         if let Some(n) = windows_titled("").into_iter().find(|w| !before.contains(w) && !text(*w as HWND, false).is_empty()) {
+            if id == 2 && music_app().1 != url {
+                // the service was switched while this one was starting: close it and open the right one
+                CLOSED_MUSIC.store(n, Ordering::SeqCst);
+                unsafe { PostMessageW(n as HWND, WM_CLOSE, 0, 0) };
+                drop(guard);
+                return ensure(id);
+            }
             OURS[id].store(n, Ordering::SeqCst);
             remember(id, n);
             return Ok(n);
@@ -137,7 +169,7 @@ pub fn open_separate(id: usize) -> Result<(), String> {
     let id = id_ok(id)?;
     undock(id);
     let h = OURS[id].load(Ordering::SeqCst);
-    let existing = if alive(h) { Some(h) } else { windows_titled(APPS[id].1).into_iter().next() };
+    let existing = if alive(h) { Some(h) } else { windows_titled(if id == 2 { music_app().2 } else { APPS[id].1 }).into_iter().next() };
     focus(match existing {
         Some(h) => h,
         None => ensure(id)?,
@@ -147,8 +179,9 @@ pub fn open_separate(id: usize) -> Result<(), String> {
 
 /// Shows our window borderless over Pixie's tab area (not a child window: a reparented Chromium
 /// window stops painting; restack() keeps it above Pixie).
-pub fn dock(app: &AppHandle, id: usize, x: i32, y: i32, w: i32, h: i32) -> Result<(), String> {
+pub fn dock(app: &AppHandle, id: usize, x: i32, y: i32, w: i32, h: i32, step: i32) -> Result<(), String> {
     let id = id_ok(id)?;
+    STEP.store(step.clamp(0, 32), Ordering::SeqCst);
     RECT.lock().unwrap()[id] = (x, y, w, h);
     SHOWN[id].store(true, Ordering::SeqCst);
     let o = ensure(id)? as HWND;
@@ -188,6 +221,7 @@ pub fn reposition(app: &AppHandle) -> Result<(), String> {
         return Ok(());
     }
     let origin = win.inner_position().map_err(|e| e.to_string())?;
+    let floor = work_bottom(win.hwnd().map_err(|e| e.to_string())?.0 as HWND);
     let edge_cap = (32.0 * win.scale_factor().unwrap_or(1.0)) as i32;
     for id in 0..APPS.len() {
         let d = OURS[id].load(Ordering::SeqCst);
@@ -195,6 +229,8 @@ pub fn reposition(app: &AppHandle) -> Result<(), String> {
             continue;
         }
         let (x, y, w, h) = RECT.lock().unwrap()[id];
+        // never reach under the taskbar, even if Pixie itself does
+        let h = h.min(floor - origin.y - y);
         let (w, h) = (w.max(50), h.max(50));
         // Trim the window's frame so only its content shows. Apps with a native frame (the
         // Anghami app) report it as non-client area; Edge draws its title bar inside the client
@@ -210,11 +246,45 @@ pub fn reposition(app: &AppHandle) -> Result<(), String> {
             // Edge would freeze Pixie. Stacking above Pixie is done by restack() instead.
             // ASYNCWINDOWPOS: don't wait for Edge to process the move.
             SetWindowPos(d as HWND, std::ptr::null_mut(), origin.x + x - left, origin.y + y - cap, full_w, full_h, SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER | SWP_ASYNCWINDOWPOS);
-            use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
-            SetWindowRgn(d as HWND, CreateRectRgn(left, cap, left + w, cap + h), 1);
+            windows_sys::Win32::Graphics::Gdi::SetWindowRgn(d as HWND, stepped_region(left, cap, w, h), 1);
         }
     }
     Ok(())
+}
+
+/// A rectangle whose corners are cut in three square steps, matching the frame drawn in styles.css.
+unsafe fn stepped_region(x: i32, y: i32, w: i32, h: i32) -> windows_sys::Win32::Graphics::Gdi::HRGN {
+    use windows_sys::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_OR};
+    let s = STEP.load(Ordering::SeqCst);
+    unsafe {
+        let all = CreateRectRgn(x + 3 * s, y, x + w - 3 * s, y + h);
+        for i in 1..=3 {
+            let part = CreateRectRgn(x + (3 - i) * s, y + i * s, x + w - (3 - i) * s, y + h - i * s);
+            CombineRgn(all, all, part, RGN_OR);
+            DeleteObject(part);
+        }
+        all
+    }
+}
+
+/// Bottom of the usable screen area (above the taskbar) on the monitor a window is on.
+fn work_bottom(h: HWND) -> i32 {
+    use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    let mut m: MONITORINFO = unsafe { std::mem::zeroed() };
+    m.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+    if unsafe { GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut m) } != 0 { m.rcWork.bottom } else { i32::MAX / 2 }
+}
+
+/// Chromium drops our clip when it redraws its own frame, which lets Edge's title bar show over Pixie's.
+pub fn clip_lost() -> bool {
+    use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, GetWindowRgn, RGN_ERROR};
+    let Some(d) = shown_docked() else { return false };
+    unsafe {
+        let rgn = CreateRectRgn(0, 0, 0, 0);
+        let lost = GetWindowRgn(d as HWND, rgn) == RGN_ERROR as i32;
+        DeleteObject(rgn);
+        lost && IsWindowVisible(d as HWND) != 0
+    }
 }
 
 /// Hides our window (docked or not). It keeps running in the background, off the taskbar,
@@ -293,6 +363,9 @@ pub fn close(id: usize) {
     SHOWN[id].store(false, Ordering::SeqCst);
     DOCKED[id].store(false, Ordering::SeqCst);
     let d = OURS[id].swap(0, Ordering::SeqCst);
+    if id == 2 {
+        CLOSED_MUSIC.store(d, Ordering::SeqCst);
+    }
     if alive(d) {
         // Chromium ignores WM_CLOSE while the window is owned by Pixie; release it first.
         unsafe {
@@ -510,4 +583,26 @@ fn edge_windows_any_titled(word: &str) -> Vec<isize> {
     let mut c = Ctx(word, Vec::new());
     unsafe { EnumWindows(Some(cb), &mut c as *mut _ as LPARAM) };
     c.1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows_sys::Win32::Graphics::Gdi::{DeleteObject, PtInRegion};
+
+    #[test]
+    fn corners_are_cut_in_steps() {
+        STEP.store(5, Ordering::SeqCst);
+        unsafe {
+            let r = stepped_region(10, 20, 200, 100);
+            let inside = |x: i32, y: i32| PtInRegion(r, 10 + x, 20 + y) != 0;
+            for (x, y) in [(15, 0), (10, 5), (5, 10), (0, 15), (199, 50), (100, 99), (184, 0), (0, 84)] {
+                assert!(inside(x, y), "{x},{y} should show");
+            }
+            for (x, y) in [(14, 0), (9, 5), (4, 10), (0, 14), (185, 0), (0, 85), (199, 99), (200, 50)] {
+                assert!(!inside(x, y), "{x},{y} should be cut");
+            }
+            DeleteObject(r);
+        }
+    }
 }

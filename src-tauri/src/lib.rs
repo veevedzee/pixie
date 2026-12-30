@@ -95,9 +95,9 @@ pub(crate) fn open_window(app: &AppHandle) {
         .build()
     {
         Ok(w) => {
-            if let Some((p, z)) = REBUILD_AT.lock().unwrap().take() {
+            if let Some((p, z, max)) = REBUILD_AT.lock().unwrap().take() {
                 let _ = w.set_position(p);
-                let _ = w.set_size(z);
+                let _ = if max { w.maximize() } else { w.set_size(z) };
             }
             let _ = db::put_setting(&app.state::<AppState>().db.lock().unwrap(), "window_glass", if theme == "glass" && !reduce { "1" } else { "0" });
             apply_effect(&w, &theme, reduce);
@@ -151,7 +151,8 @@ pub(crate) fn open_tab(app: &AppHandle, tab: &'static str) {
 }
 
 /// Where the window was when it was rebuilt for a theme change, so the new one opens in the same place.
-static REBUILD_AT: Mutex<Option<(tauri::PhysicalPosition<i32>, tauri::PhysicalSize<u32>)>> = Mutex::new(None);
+/// (position, inner size, maximized)
+static REBUILD_AT: Mutex<Option<(tauri::PhysicalPosition<i32>, tauri::PhysicalSize<u32>, bool)>> = Mutex::new(None);
 
 /// Theme changed. Switching to or from Liquid Glass changes whether the window is see-through,
 /// which only takes effect on a new window, so the window is rebuilt (same place, same tab state lost).
@@ -161,8 +162,9 @@ async fn set_window_effect(app: AppHandle, window: WebviewWindow, theme: String,
     let had = window.label() == "main" && setting(&app, "window_glass").as_deref() == Some("1");
     if window.label() == "main" && want != had {
         let _ = db::put_setting(&app.state::<AppState>().db.lock().unwrap(), "window_glass", if want { "1" } else { "0" });
-        if let (Ok(p), Ok(z)) = (window.outer_position(), window.outer_size()) {
-            *REBUILD_AT.lock().unwrap() = Some((p, z));
+        if let (Ok(p), Ok(z)) = (window.outer_position(), window.inner_size()) {
+            // inner size, because that's what set_size() sets: the outer one made the window grow each time
+            *REBUILD_AT.lock().unwrap() = Some((p, z, window.is_maximized().unwrap_or(false)));
         }
         let _ = window.destroy();
         // give the old window time to go away, or open_window would find and reuse it
@@ -203,7 +205,8 @@ async fn web_open(app: AppHandle, id: usize) -> Result<(), String> {
     }
     let url = match id {
         1 => "https://web.whatsapp.com/".to_string(),
-        2 => "https://play.anghami.com/".to_string(),
+        #[cfg(windows)]
+        2 => outlook_win::music_app().1.to_string(),
         #[cfg(windows)]
         3 => outlook_win::moodle_home().ok_or("Add your Moodle calendar link in Settings first")?,
         _ => outlook::OUTLOOK_WEB.to_string(),
@@ -213,9 +216,9 @@ async fn web_open(app: AppHandle, id: usize) -> Result<(), String> {
 
 /// Docks the app window over its Pixie tab (physical pixels, client area).
 #[tauri::command]
-async fn web_dock(app: AppHandle, id: usize, x: i32, y: i32, w: i32, h: i32) -> Result<(), String> {
+async fn web_dock(app: AppHandle, id: usize, x: i32, y: i32, w: i32, h: i32, step: i32) -> Result<(), String> {
     #[cfg(windows)]
-    return outlook_win::dock(&app, id, x, y, w, h);
+    return outlook_win::dock(&app, id, x, y, w, h, step);
     #[cfg(not(windows))]
     Err("Windows only".into())
 }

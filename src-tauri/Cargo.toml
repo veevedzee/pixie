@@ -36,6 +36,11 @@ window-vibrancy = "0.8.1"
 [build-dependencies]
 tauri-build = { version = "2.7.6", features = [] }
 
+# keep the build cache small: no debug info and no incremental leftovers for test builds
+[profile.dev]
+debug = 0
+incremental = false
+
 [profile.release]
 lto = true
 strip = true

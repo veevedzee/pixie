@@ -1,5 +1,5 @@
 //! Now playing + controls through Windows' media controls (the same ones the volume flyout uses).
-//! Anghami runs as an Edge app window; Edge reports what it plays to Windows, Pixie reads it here.
+//! The music service runs as an Edge app window; Edge reports what it plays to Windows, Pixie reads it here.
 use serde::Serialize;
 
 #[derive(Serialize, Default, Clone)]
@@ -21,7 +21,7 @@ mod imp {
         GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
     };
 
-    /// Prefers an Anghami session, then any Edge session (the Anghami app window is Edge).
+    /// Prefers a session of the picked music service, then any Edge session (the docked music window is Edge).
     fn pick() -> windows::core::Result<Option<Session>> {
         // created once: asking Windows for a new manager on every poll is the expensive part
         static MGR: std::sync::OnceLock<Manager> = std::sync::OnceLock::new();
@@ -32,11 +32,12 @@ mod imp {
                 MGR.get_or_init(|| m).clone()
             }
         };
+        let service = crate::outlook_win::music_app().0;
         let sessions = mgr.GetSessions()?;
         let mut edge = None;
         for s in sessions {
             let id = s.SourceAppUserModelId().map(|h| h.to_string().to_lowercase()).unwrap_or_default();
-            if id.contains("anghami") {
+            if id.contains(service) {
                 return Ok(Some(s));
             }
             if id.contains("msedge") && edge.is_none() {

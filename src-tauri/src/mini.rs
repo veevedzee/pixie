@@ -2,13 +2,18 @@
 //! on the desktop when Pixie is minimized or closed to the tray.
 //! - attached (default): pinned to Pixie's bottom-right corner, above Pixie and its docked apps,
 //!   shown on every tab except Music while something plays;
+//!   tabs with a docked app show the song in their own strip, so it hides there in both modes;
 //! - desktop: always on top, drag it anywhere (position remembered), stays when Pixie is hidden.
 use crate::{db, AppState};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// (music active, current main-window tab)
 static STATE: Mutex<(bool, String)> = Mutex::new((false, String::new()));
+/// The current tab has a docked app (whose strip shows the song) / Pixie is the app in front.
+static DOCKED: AtomicBool = AtomicBool::new(false);
+static FRONT: AtomicBool = AtomicBool::new(false);
 pub const NATIVE: (f64, f64) = (170.0, 54.0); // skin size in pixel-art pixels
 const PET_ROOM: f64 = 26.0; // headroom above the skin for the pet (keep in sync with mini.js)
 
@@ -70,7 +75,11 @@ pub fn refresh(app: &AppHandle) {
     let desktop = desktop_mode(app);
     let main = app.get_webview_window("main");
     let main_ok = main.as_ref().is_some_and(|m| m.is_visible().unwrap_or(false) && !m.is_minimized().unwrap_or(true));
-    let show = music && (desktop || (main_ok && view != "anghami"));
+    let show = music && if desktop {
+        !(main_ok && DOCKED.load(Ordering::SeqCst) && FRONT.load(Ordering::SeqCst))
+    } else {
+        main_ok && view != "anghami" && !DOCKED.load(Ordering::SeqCst)
+    };
     let Some(mini) = app.get_webview_window("mini") else { return };
     if !show {
         let _ = mini.hide();
@@ -144,6 +153,12 @@ pub fn restack(app: &AppHandle) {
     // Pixie counts as "in front" only when its own window or a docked app is: touching the mini
     // player must not lift the docked app (e.g. Anghami) over your other windows.
     let pixie_front = fg == hwnd(&main) || crate::outlook_win::is_ours(fg);
+    if FRONT.swap(pixie_front, Ordering::SeqCst) != pixie_front && desktop_mode(app) && DOCKED.load(Ordering::SeqCst) {
+        refresh(app);
+    }
+    if crate::outlook_win::clip_lost() {
+        let _ = crate::outlook_win::reposition(app);
+    }
     let mini_front = mini.as_ref().is_some_and(|m| fg == hwnd(m));
     // docked Outlook / WhatsApp / Anghami above Pixie, then the mini player above them
     if !mini_front {
@@ -188,8 +203,9 @@ pub async fn mini_report(app: AppHandle, music: bool) {
 
 /// From the main window: which tab is showing.
 #[tauri::command]
-pub async fn mini_view(app: AppHandle, view: String) {
+pub async fn mini_view(app: AppHandle, view: String, docked: bool) {
     STATE.lock().unwrap().1 = view;
+    DOCKED.store(docked, Ordering::SeqCst);
     refresh_soon(&app);
 }
 

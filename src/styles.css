@@ -571,7 +571,39 @@ input, textarea { caret-color: var(--accent-text); }
 .pets { position: absolute; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
 .pet { position: absolute; left: 0; top: 0; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: auto; cursor: grab; touch-action: none; will-change: transform; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.25)); }
 .pet:active { cursor: grabbing; }
-[data-docked="1"] .pets { display: none; }
+[data-docked="1"] :is(.pets, .fox-mascot) { display: none; } /* the strip has its own fox */
+
+/* ---------- docked apps: a pixel-cornered frame, Pixie asleep on top, and a strip below ---------- */
+.dock-strip { display: none; }
+[data-docked="1"] main { display: flex; flex-direction: column; }
+[data-docked="1"] .view { flex: 1; height: auto; padding: 18px var(--sp-5) 0; gap: 14px; }
+[data-docked="1"] .toolbar { flex-wrap: nowrap; }
+[data-docked="1"] .outlook-host, [data-docked="1"] .outlook-host::before {
+  --e: calc(100% - 12px); --f: calc(100% - 8px); --g: calc(100% - 4px);
+  clip-path: polygon(0 12px, 4px 12px, 4px 8px, 8px 8px, 8px 4px, 12px 4px, 12px 0, var(--e) 0, var(--e) 4px, var(--f) 4px, var(--f) 8px, var(--g) 8px, var(--g) 12px, 100% 12px,
+    100% var(--e), var(--g) var(--e), var(--g) var(--f), var(--f) var(--f), var(--f) var(--g), var(--e) var(--g), var(--e) 100%, 12px 100%, 12px var(--g), 8px var(--g), 8px var(--f), 4px var(--f), 4px var(--e), 0 var(--e));
+}
+[data-docked="1"] .outlook-host { position: relative; border: 0; border-radius: 0; box-shadow: none; background: color-mix(in srgb, var(--border) 75%, var(--muted)); }
+[data-docked="1"] .outlook-host::before { content: ""; position: absolute; inset: 2px; background: var(--surface); }
+[data-docked="1"] .outlook-host > * { position: relative; }
+.ds-out { display: grid; justify-items: center; gap: var(--sp-3); }
+/* 43px sprite at 2x; its paws end at row 43, so its bottom edge meets the frame */
+[data-docked="1"] .toolbar { position: relative; }
+[data-docked="1"] .toolbar::after { content: ""; position: absolute; left: 42%; bottom: -17px; width: 86px; height: 86px; background: url("sprites/mascot/sleep.png") 0 0 / 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
+@media (max-width: 1100px) { [data-docked="1"] .toolbar::after { display: none; } }
+
+[data-docked="1"] .dock-strip { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-5); height: 72px; padding: 0 var(--sp-5); }
+.ds-now { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.ds-fox { width: 64px; height: 64px; flex: none; image-rendering: pixelated; }
+.ds-text { display: grid; min-width: 0; font-size: var(--fs-sm); }
+.ds-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+.ds-text span { color: var(--muted); }
+.ds-next { text-align: right; }
+.ds-btns { display: flex; align-items: center; gap: var(--sp-1); }
+.ds-btns button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; }
+.ds-btns button:hover { background: var(--surface-2); }
+.ds-btns img { width: 26px; image-rendering: pixelated; }
+.ds-btns #ds-play img { width: 42px; }
 .pet-chars { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; border: 0; }
 .pet-chars legend { padding: 0; margin-bottom: 6px; font-size: var(--fs-sm); color: var(--muted); }
 .pet-chars label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }

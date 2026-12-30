@@ -129,7 +129,7 @@
         <div class="toolbar-group"><h1 id="inbox-title" class="period-title">Inbox</h1></div>
         <div class="toolbar-group">
           <button class="btn" id="refresh-mail" hidden>Refresh</button>
-          <button class="btn primary" id="open-owa">Open Outlook</button>
+          <button class="btn" id="open-owa">Open in its own window</button>
         </div>
       </header>
       <div class="outlook-card panel" id="outlook-card">
@@ -149,7 +149,7 @@
     <section id="view-whatsapp" class="view" hidden aria-labelledby="wa-title">
       <header class="toolbar">
         <div class="toolbar-group"><h1 id="wa-title" class="period-title">WhatsApp</h1></div>
-        <div class="toolbar-group"><button class="btn primary" id="open-wa">Open WhatsApp</button></div>
+        <div class="toolbar-group"><button class="btn" id="open-wa">Open in its own window</button></div>
       </header>
       <div class="outlook-card panel" id="wa-card">
         <div class="outlook-art" aria-hidden="true"></div>
@@ -163,11 +163,16 @@
     <section id="view-anghami" class="view" hidden aria-labelledby="ag-title">
       <header class="toolbar">
         <div class="toolbar-group"><h1 id="ag-title" class="period-title">Music</h1></div>
-        <div class="toolbar-group"><button class="btn" id="ag-open">Open Anghami in its own window</button></div>
+        <div class="toolbar-group">
+          <div class="segmented" id="music-switch" role="group" aria-label="Music app">
+            <button data-music="anghami" aria-pressed="true">Anghami</button><button data-music="spotify" aria-pressed="false">Spotify</button><button data-music="applemusic" aria-pressed="false">Apple Music</button>
+          </div>
+          <button class="btn" id="ag-open">Open in its own window</button>
+        </div>
       </header>
       <div class="ag-body">
         <div class="player-wrap">
-          <div class="player" id="player" role="group" aria-label="Anghami mini player">
+          <div class="player" id="player" role="group" aria-label="Music player">
             <img class="pl-fox" id="pl-fox" src="sprites/music/stage_open.png" alt="">
             <canvas id="pl-canvas" aria-hidden="true"></canvas>
             <img class="pl-knob" id="pl-knob" src="sprites/music/knob.png" alt="">
@@ -177,10 +182,10 @@
             <p class="sr-only" id="pl-live" aria-live="polite"></p>
           </div>
         </div>
-        <div class="outlook-host panel ag-host" id="ag-host" hidden><p class="help">Opening Anghami…</p></div>
+        <div class="outlook-host panel ag-host" id="ag-host" hidden><p class="help">Opening <span data-music-name>Anghami</span>…</p></div>
         <div class="outlook-card panel" id="ag-card">
-          <p class="help">Pick music in Anghami and Pixie shows and controls it here. Sign in to Anghami once in the window that opens; it stays signed in.</p>
-          <button class="btn primary" id="ag-open-big">Open Anghami</button>
+          <p class="help">Pick music in <span data-music-name>Anghami</span> and Pixie shows and controls it here. Sign in once in the window that opens; it stays signed in.</p>
+          <button class="btn primary" id="ag-open-big">Open <span data-music-name>Anghami</span></button>
         </div>
       </div>
     </section>
@@ -188,7 +193,7 @@
     <section id="view-courses" class="view" hidden aria-labelledby="co-title">
       <header class="toolbar">
         <div class="toolbar-group"><h1 id="co-title" class="period-title">Courses</h1></div>
-        <div class="toolbar-group"><button class="btn primary" id="co-open">Open Moodle in its own window</button></div>
+        <div class="toolbar-group"><button class="btn" id="co-open">Open in its own window</button></div>
       </header>
       <div class="outlook-card panel" id="co-card">
         <h2>Your Moodle courses</h2>
@@ -384,7 +389,7 @@
             <label class="toggle"><input type="checkbox" data-tab="schedule" checked><span>Schedule</span></label>
             <label class="toggle"><input type="checkbox" data-tab="inbox" checked><span>Inbox (Outlook)</span></label>
             <label class="toggle"><input type="checkbox" data-tab="whatsapp" checked><span>WhatsApp</span></label>
-            <label class="toggle"><input type="checkbox" data-tab="anghami" checked><span>Music (Anghami)</span></label>
+            <label class="toggle"><input type="checkbox" data-tab="anghami" checked><span>Music</span></label>
             <label class="toggle"><input type="checkbox" data-tab="courses" checked><span>Courses (Moodle)</span></label>
             <label class="toggle"><input type="checkbox" data-tab="focus" checked><span>Focus</span></label>
             <label class="toggle"><input type="checkbox" data-tab="grades" checked><span>Grades &amp; attendance</span></label>
@@ -434,8 +439,10 @@
           <label class="toggle"><input type="checkbox" id="outlook-embed"><span>Show Outlook inside Pixie (docks the Outlook window into the Inbox tab)</span></label>
           <label class="toggle"><input type="checkbox" id="wa-embed"><span>Show WhatsApp inside Pixie (docks it into the WhatsApp tab)</span></label>
           <label class="toggle"><input type="checkbox" id="co-embed"><span>Show Moodle inside Pixie (Courses tab)</span></label>
-          <label class="toggle"><input type="checkbox" id="ag-embed"><span>Show Anghami inside Pixie (it keeps playing when you switch tabs)</span></label>
+          <label class="toggle"><input type="checkbox" id="ag-embed"><span>Show <span data-music-name>Anghami</span> inside Pixie (it keeps playing when you switch tabs)</span></label>
 
+          <div class="field"><label for="music-app">Music app</label>
+            <select id="music-app"><option value="anghami">Anghami</option><option value="spotify">Spotify</option><option value="applemusic">Apple Music</option></select></div>
           <div class="field"><label for="web-leave">When I leave the Inbox or WhatsApp tab</label>
             <select id="web-leave">
               <option value="hide">Hide it (keeps running, new-message alerts still work)</option>
@@ -489,7 +496,7 @@
         </section>
         <section class="settings-panel" role="tabpanel" id="sp-music" aria-labelledby="st-music" hidden>
           <h2>Mini player</h2>
-          <p class="help">Shows what's playing in Anghami in a small pixel player. Normally it sits in Pixie's bottom-right corner (above Outlook and WhatsApp too) on every tab except Music.</p>
+          <p class="help">Shows what's playing in your music app in a small pixel player. Normally it sits in Pixie's bottom-right corner (above Outlook and WhatsApp too) on every tab except Music.</p>
           <label class="toggle"><input type="checkbox" id="mini-desktop"><span>Keep it on my desktop (always on top, drag it anywhere, stays when Pixie is minimized)</span></label>
           <div class="slider-row"><label for="mini-scale">Size</label><span class="slider-end">Small</span>
             <input type="range" id="mini-scale" min="1" max="4" step="0.5" value="2"><span class="slider-end">Large</span><output id="mini-scale-out">2x</output></div>
@@ -540,6 +547,19 @@
       <button class="btn primary" id="update-install">Install and restart</button>
       <button class="btn" id="update-later">Later</button>
     </div>
+    <!-- under a docked app: what's playing and the next class -->
+    <footer class="dock-strip" id="dock-strip" aria-label="Now playing and next class">
+      <div class="ds-now">
+        <img class="ds-fox" id="ds-fox" src="sprites/music/stage_open.png" alt="">
+        <div class="ds-text"><b id="ds-title">Nothing playing</b><span id="ds-artist"></span></div>
+        <div class="ds-btns" id="ds-btns" hidden>
+          <button data-do="prev" aria-label="Previous song"><img src="sprites/music/btn_prev.png" alt=""></button>
+          <button data-do="toggle" id="ds-play" aria-label="Play"><img src="sprites/music/btn_play.png" alt=""></button>
+          <button data-do="next" aria-label="Next song"><img src="sprites/music/btn_next.png" alt=""></button>
+        </div>
+      </div>
+      <div class="ds-text ds-next"><b id="ds-next"></b><span id="ds-when"></span></div>
+    </footer>
   </main>
 
   <dialog id="welcome" class="welcome" aria-labelledby="wel-title">

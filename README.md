@@ -24,7 +24,7 @@ Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML, CSS and JavaScrip
 - **Quick add**: type `ECE212 quiz thu 10am` and it becomes an event.
 - **Schedule**: your weekly class timetable.
 - **Focus**: a study timer with history, weekly chart, streaks and time per course, an exam countdown, and an "Add a test" card.
-- **Inbox, WhatsApp, Courses and Music** tabs that dock Outlook on the web, WhatsApp Web, Moodle and Anghami inside Pixie (as Microsoft Edge app windows).
+- **Inbox, WhatsApp, Courses and Music** tabs that dock Outlook on the web, WhatsApp Web, Moodle and your music app (Anghami, Spotify or Apple Music) inside Pixie (as Microsoft Edge app windows).
 - **Mini player** for what's playing, with play/pause/skip.
 - **Weather** with rain and storm alerts (Open-Meteo, no key needed).
 - **Morning briefing**: one notification with today's classes, what's due and the weather.
@@ -37,7 +37,7 @@ Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML, CSS and JavaScrip
 
 **[Open the web demo](https://veevedzee.github.io/pixie/)**: calendar, schedule, quick add, checklists, study timer and history, test countdowns, weather, themes, Fox mode and pets, on a computer or phone.
 
-It's a demo. Your events are saved only in that browser (no account, nothing uploaded), and it starts with a made-up example week. Moodle sync, Outlook, WhatsApp, Anghami, the mini player, the tray and Windows notifications are only in the Windows app. The web demo is built from the same `src/` frontend by `web/build.py`, with `web/backend.js` standing in for the Rust backend.
+It's a demo. Your events are saved only in that browser (no account, nothing uploaded), and it starts with a made-up example week. Moodle sync, Outlook, WhatsApp, music apps, the mini player, the tray and Windows notifications are only in the Windows app. The web demo is built from the same `src/` frontend by `web/build.py`, with `web/backend.js` standing in for the Rust backend.
 
 ## Install
 
@@ -48,7 +48,7 @@ The build is not code-signed, so Windows SmartScreen may warn you: click **More 
 ## Setup
 
 1. **Moodle:** in Moodle open *Calendar → Export calendar*, choose *All events* and *Recent and upcoming*, copy the calendar URL, then paste it in **Settings → Calendar** and press *Test & sync now*.
-2. **Outlook / WhatsApp / Anghami:** open their tab and sign in once inside the window. Pixie keeps you signed in.
+2. **Outlook / WhatsApp / Music:** open their tab and sign in once inside the window. Pixie keeps you signed in. Choose Anghami, Spotify or Apple Music in **Settings → Web apps**.
 3. Optional: the in-app email preview needs an Azure app registration your university approves. See [docs/azure-setup.md](docs/azure-setup.md).
 
 ## Privacy
@@ -98,6 +98,6 @@ tests/fixtures/       sample Moodle calendar
 
 ## Licence
 
-[MIT](LICENSE). Pixie is not affiliated with Moodle, Microsoft, WhatsApp or Anghami.
+[MIT](LICENSE). Pixie is not affiliated with Moodle, Microsoft, WhatsApp, Anghami, Spotify or Apple.
 
 Demo video music: "Happy Beats / Business Moves Vol. 9" by Sascha Ende ([ende.app](https://ende.app/en)), CC BY 4.0.
