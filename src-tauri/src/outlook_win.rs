@@ -225,6 +225,72 @@ pub fn dock(app: &AppHandle, id: usize, x: i32, y: i32, w: i32, h: i32, step: i3
     Ok(())
 }
 
+/// Pixie moved or resized: bring the docked app along. When Pixie is only just coming back from the
+/// taskbar its docked app is still hidden; out_of_place() shows it once Pixie is up, so it doesn't
+/// hang in the air over Pixie's opening animation.
+pub fn follow(app: &AppHandle) {
+    let minimized = app.get_webview_window("main").is_some_and(|w| w.is_minimized().unwrap_or(false));
+    if minimized || shown_docked().is_none_or(|d| unsafe { IsWindowVisible(d as HWND) } != 0) {
+        let _ = reposition(app);
+    }
+}
+
+/// Is the shown docked app missing, or not where Pixie put it? Edge goes back to its own saved size
+/// after it was hidden for a while. Checked four times a second.
+pub fn out_of_place(app: &AppHandle) -> bool {
+    static MISSING: AtomicBool = AtomicBool::new(false);
+    static TRIES: Mutex<([i32; 8], u32)> = Mutex::new(([0; 8], 0));
+    let (Some(d), Some(win)) = (shown_docked(), app.get_webview_window("main")) else { return false };
+    if win.is_minimized().unwrap_or(true) || !win.is_visible().unwrap_or(false) {
+        return false;
+    }
+    if unsafe { IsWindowVisible(d as HWND) } == 0 {
+        return MISSING.swap(true, Ordering::SeqCst); // on the second look, when Pixie's animation is over
+    }
+    MISSING.store(false, Ordering::SeqCst);
+    let Some(id) = OURS.iter().position(|o| o.load(Ordering::SeqCst) == d) else { return false };
+    let Ok(p) = place(&win, d as HWND, id) else { return false };
+    let mut r = windows_sys::Win32::Foundation::RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    if unsafe { GetWindowRect(d as HWND, &mut r) } == 0 {
+        return false;
+    }
+    let is = [r.left, r.top, r.right - r.left, r.bottom - r.top];
+    keep_trying(&mut TRIES.lock().unwrap(), is, p.outer)
+}
+
+/// Not where it should be, and still worth moving: a size Edge refuses is left alone after a few tries.
+fn keep_trying(tries: &mut ([i32; 8], u32), is: [i32; 4], want: [i32; 4]) -> bool {
+    let now = [is[0], is[1], is[2], is[3], want[0], want[1], want[2], want[3]];
+    *tries = if is != want && tries.0 == now { (now, tries.1 + 1) } else { (now, 0) };
+    is != want && tries.1 < 5
+}
+
+/// Where a docked window goes: its outer rect (x, y, w, h) on screen, and the part of it that shows.
+struct Place {
+    outer: [i32; 4],
+    left: i32,
+    cap: i32,
+    w: i32,
+    h: i32,
+}
+
+fn place(win: &tauri::WebviewWindow, d: HWND, id: usize) -> Result<Place, String> {
+    let origin = win.inner_position().map_err(|e| e.to_string())?;
+    let floor = work_bottom(win.hwnd().map_err(|e| e.to_string())?.0 as HWND);
+    let edge_cap = (32.0 * win.scale_factor().unwrap_or(1.0)) as i32;
+    let (x, y, w, h) = RECT.lock().unwrap()[id];
+    // never reach under the taskbar, even if Pixie itself does
+    let h = h.min(floor - origin.y - y);
+    let (w, h) = (w.max(50), h.max(50));
+    // Trim the window's frame so only its content shows. Apps with a native frame (the
+    // Anghami app) report it as non-client area; Edge draws its title bar inside the client
+    // area, so it gets a fixed 32 px trim instead.
+    let (left, ft, fr, fb) = frame_insets(d);
+    // Best: start exactly where the web page starts (below Edge's title bar), so no strip of it shows.
+    let cap = if ft < 5 { page_top(d).filter(|t| (5..200).contains(t)).unwrap_or(edge_cap) } else { ft };
+    Ok(Place { outer: [origin.x + x - left, origin.y + y - cap, w + left + fr, h + cap + fb], left, cap, w, h })
+}
+
 /// Re-applies the last tab rect to every shown docked window (after Pixie moves or resizes).
 pub fn reposition(app: &AppHandle) -> Result<(), String> {
     let win = app.get_webview_window("main").ok_or("no window")?;
@@ -232,32 +298,20 @@ pub fn reposition(app: &AppHandle) -> Result<(), String> {
         hide_shown_docked();
         return Ok(());
     }
-    let origin = win.inner_position().map_err(|e| e.to_string())?;
-    let floor = work_bottom(win.hwnd().map_err(|e| e.to_string())?.0 as HWND);
-    let edge_cap = (32.0 * win.scale_factor().unwrap_or(1.0)) as i32;
     for id in 0..APPS.len() {
         let d = OURS[id].load(Ordering::SeqCst);
         if !alive(d) || !DOCKED[id].load(Ordering::SeqCst) || !SHOWN[id].load(Ordering::SeqCst) {
             continue;
         }
-        let (x, y, w, h) = RECT.lock().unwrap()[id];
-        // never reach under the taskbar, even if Pixie itself does
-        let h = h.min(floor - origin.y - y);
-        let (w, h) = (w.max(50), h.max(50));
-        // Trim the window's frame so only its content shows. Apps with a native frame (the
-        // Anghami app) report it as non-client area; Edge draws its title bar inside the client
-        // area, so it gets a fixed 32 px trim instead.
-        let (fl, ft, fr, fb) = frame_insets(d as HWND);
-        // Best: start exactly where the web page starts (below Edge's title bar), so no strip of it shows.
-        let ft = if ft < 5 { page_top(d as HWND).filter(|t| (5..200).contains(t)).unwrap_or(edge_cap) } else { ft };
-        let (cap, left) = (ft, fl);
-        let full_w = w + fl + fr;
-        let full_h = h + ft + fb;
+        let Place { outer: [x, y, full_w, full_h], left, cap, w, h } = place(&win, d as HWND, id)?;
         unsafe {
+            if IsIconic(d as HWND) != 0 {
+                ShowWindowAsync(d as HWND, SW_SHOWNOACTIVATE); // minimized on its own (Win+D): moving it does nothing until it's back
+            }
             // No owner link to Pixie: a cross-process owner joins both apps' input queues, so a busy
             // Edge would freeze Pixie. Stacking above Pixie is done by restack() instead.
             // ASYNCWINDOWPOS: don't wait for Edge to process the move.
-            SetWindowPos(d as HWND, std::ptr::null_mut(), origin.x + x - left, origin.y + y - cap, full_w, full_h, SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER | SWP_ASYNCWINDOWPOS);
+            SetWindowPos(d as HWND, std::ptr::null_mut(), x, y, full_w, full_h, SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER | SWP_ASYNCWINDOWPOS);
             draw_frame(d as HWND, false);
             windows_sys::Win32::Graphics::Gdi::SetWindowRgn(d as HWND, stepped_region(left, cap, w, h), 1);
         }
@@ -699,6 +753,16 @@ mod tests {
         assert!(is_app_title("Mail - Outlook"));
         assert!(!is_app_title("New tab - Personal - Microsoft\u{200b} Edge"));
         assert!(!is_app_title(""));
+    }
+
+    #[test]
+    fn a_moved_docked_app_is_put_back_but_not_forever() {
+        let (right, wrong) = ([10, 20, 800, 600], [0, 0, 1100, 750]);
+        let mut t = ([0; 8], 0);
+        assert!(!keep_trying(&mut t, right, right));
+        assert_eq!((0..10).filter(|_| keep_trying(&mut t, wrong, right)).count(), 5);
+        assert!(!keep_trying(&mut t, right, right));
+        assert!(keep_trying(&mut t, wrong, right), "a later jump is fixed again");
     }
 
     #[test]

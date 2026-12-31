@@ -119,7 +119,7 @@ pub(crate) fn open_window(app: &AppHandle) {
                     // Pixie came to the front: lift its docked apps and mini player right away
                     tauri::WindowEvent::Focused(true) => mini::restack(&app2),
                     tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
-                        let _ = outlook_win::reposition(&app2);
+                        outlook_win::follow(&app2);
                         mini::refresh(&app2);
                     }
                     tauri::WindowEvent::Destroyed => {
@@ -389,6 +389,7 @@ pub fn run() {
             mini::mini_report,
             mini::mini_view,
             mini::mini_refresh,
+            mini::mini_shape,
             weather::weather_set_city,
             focus::focus_action,
             db::get_setting,

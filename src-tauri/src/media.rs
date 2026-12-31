@@ -127,12 +127,29 @@ mod imp {
     }
 }
 
+/// Skipping leaves a moment with no song while the next one loads. Keep showing the last song for
+/// that long, so the mini player and the strip don't blink away; after GAP the music really stopped.
+const GAP: std::time::Duration = std::time::Duration::from_secs(4); // a 1-2 s gap plus the 1.5 s between checks
+
+fn bridge(last: &mut Option<(std::time::Instant, NowPlaying)>, got: Result<NowPlaying, String>, at: std::time::Instant) -> Result<NowPlaying, String> {
+    match (&got, &*last) {
+        (Ok(n), _) if n.found && !n.title.is_empty() => *last = Some((at, n.clone())),
+        (_, Some((seen, song))) if at.duration_since(*seen) < GAP => return Ok(song.clone()),
+        _ => *last = None,
+    }
+    got
+}
+
 #[tauri::command]
 pub async fn media_now() -> Result<NowPlaying, String> {
     #[cfg(windows)]
-    return tauri::async_runtime::spawn_blocking(|| imp::now().map_err(|e| e.message().to_string()))
-        .await
-        .map_err(|e| e.to_string())?;
+    return tauri::async_runtime::spawn_blocking(|| {
+        static LAST: std::sync::Mutex<Option<(std::time::Instant, NowPlaying)>> = std::sync::Mutex::new(None);
+        let got = imp::now().map_err(|e| e.message().to_string());
+        bridge(&mut LAST.lock().unwrap(), got, std::time::Instant::now())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     #[cfg(not(windows))]
     Ok(NowPlaying::default())
 }
@@ -170,4 +187,24 @@ pub fn anghami_song() -> Option<(String, String)> {
     return imp::anghami_song().ok().flatten().filter(|(t, _)| !t.is_empty());
     #[cfg(not(windows))]
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn skipping_does_not_look_like_the_music_stopped() {
+        let song = |t: &str| Ok(NowPlaying { found: true, title: t.into(), ..Default::default() });
+        let title = |r: Result<NowPlaying, String>| r.map(|n| n.title).unwrap_or_default();
+        let (t, mut last) = (Instant::now(), None);
+        assert_eq!(title(bridge(&mut last, Ok(NowPlaying::default()), t)), "", "nothing played yet");
+        assert_eq!(title(bridge(&mut last, song("A"), t)), "A");
+        assert_eq!(title(bridge(&mut last, Ok(NowPlaying::default()), t + Duration::from_secs(1))), "A", "no session");
+        assert_eq!(title(bridge(&mut last, song(""), t + Duration::from_secs(2))), "A", "session without a title");
+        assert_eq!(title(bridge(&mut last, Err("busy".into()), t + Duration::from_secs(3))), "A", "Windows error");
+        assert_eq!(title(bridge(&mut last, song("B"), t + Duration::from_secs(4))), "B", "next song shows at once");
+        assert!(!bridge(&mut last, Ok(NowPlaying::default()), t + Duration::from_secs(8)).unwrap().found, "really stopped");
+    }
 }

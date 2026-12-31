@@ -75,13 +75,67 @@ fn should_show(music: bool, desktop: bool, main_ok: bool, music_tab: bool, docke
     music && if desktop { !(main_ok && docked && front) } else { main_ok && !music_tab && !docked }
 }
 
+/// Whether the mini player belongs on screen right now, before the F8 switch.
+fn wanted(app: &AppHandle) -> bool {
+    let (music, view) = STATE.lock().unwrap().clone();
+    let main_ok = app.get_webview_window("main").is_some_and(|m| m.is_visible().unwrap_or(false) && !m.is_minimized().unwrap_or(true));
+    should_show(music, desktop_mode(app), main_ok, view == "anghami", DOCKED.load(Ordering::SeqCst), FRONT.load(Ordering::SeqCst))
+}
+
+/// F8: hide or bring back the mini player. Ignored when it wouldn't be on screen anyway, so a
+/// stray press can't switch it off without you seeing it.
+fn toggle(app: &AppHandle) {
+    if wanted(app) {
+        let off = setting(app, "mini_off").as_deref() == Some("1");
+        let _ = db::put_setting(&app.state::<AppState>().db.lock().unwrap(), "mini_off", if off { "0" } else { "1" });
+        refresh(app);
+    }
+}
+
+/// Listens for F8 in every app (the mini player can be on the desktop while Pixie isn't in front).
+#[cfg(windows)]
+fn watch_key(app: AppHandle) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, MOD_NOREPEAT, VK_F8};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
+    std::thread::spawn(move || unsafe {
+        if RegisterHotKey(std::ptr::null_mut(), 1, MOD_NOREPEAT, VK_F8 as u32) == 0 {
+            eprintln!("F8 is already used by another program");
+            return;
+        }
+        let mut m: MSG = std::mem::zeroed();
+        while GetMessageW(&mut m, std::ptr::null_mut(), 0, 0) > 0 {
+            if m.message == WM_HOTKEY {
+                let a = app.clone();
+                let _ = app.run_on_main_thread(move || toggle(&a));
+            }
+        }
+    });
+}
+
+/// From the mini window: the parts of it that hold something (left, top, right, bottom in px).
+/// The rest is cut out, so clicks above the player reach what's behind it.
+#[tauri::command]
+pub fn mini_shape(window: WebviewWindow, parts: Vec<[i32; 4]>) {
+    #[cfg(windows)]
+    if window.label() == "mini" {
+        use windows_sys::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_OR};
+        unsafe {
+            let all = CreateRectRgn(0, 0, 0, 0);
+            for [l, t, r, b] in parts {
+                let part = CreateRectRgn(l, t, r, b);
+                CombineRgn(all, all, part, RGN_OR);
+                DeleteObject(part);
+            }
+            SetWindowRgn(hwnd(&window) as _, all, 1); // Windows owns the region from here
+        }
+    }
+}
+
 /// Recomputes whether/where the mini player shows. Cheap; called on every relevant change.
 pub fn refresh(app: &AppHandle) {
-    let (music, view) = STATE.lock().unwrap().clone();
     let desktop = desktop_mode(app);
     let main = app.get_webview_window("main");
-    let main_ok = main.as_ref().is_some_and(|m| m.is_visible().unwrap_or(false) && !m.is_minimized().unwrap_or(true));
-    let show = should_show(music, desktop, main_ok, view == "anghami", DOCKED.load(Ordering::SeqCst), FRONT.load(Ordering::SeqCst));
+    let show = wanted(app) && setting(app, "mini_off").as_deref() != Some("1");
     let Some(mini) = app.get_webview_window("mini") else { return };
     if !show {
         // Hidden the same way it's shown below: mini.hide() does nothing, because Tauri doesn't know it was shown.
@@ -172,13 +226,19 @@ pub fn restack(app: &AppHandle) {
     let pixie_front = fg == hwnd(&main) || crate::outlook_win::is_ours(fg);
     // (nothing is in front for a moment while Windows switches apps: keep the last answer)
     let front = if fg == 0 { FRONT.load(Ordering::SeqCst) } else { fg == hwnd(&main) || crate::outlook_win::is_docked_front(fg) };
-    if FRONT.swap(front, Ordering::SeqCst) != front && desktop_mode(app) && DOCKED.load(Ordering::SeqCst) {
-        refresh(app);
+    if FRONT.swap(front, Ordering::SeqCst) != front {
+        if front && fg != 0 && fg != hwnd(&main) {
+            // the docked app was clicked while other windows covered Pixie: bring Pixie up under it
+            unsafe { SetWindowPos(hwnd(&main) as _, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+        }
+        if desktop_mode(app) && DOCKED.load(Ordering::SeqCst) {
+            refresh(app);
+        }
     }
     if let Some(d) = crate::outlook_win::shown_docked() {
         crate::outlook_win::watch_link_popup(d);
     }
-    if crate::outlook_win::clip_lost() {
+    if crate::outlook_win::clip_lost() || crate::outlook_win::out_of_place(app) {
         let _ = crate::outlook_win::reposition(app);
     }
     let mini_front = mini.as_ref().is_some_and(|m| fg == hwnd(m));
@@ -249,6 +309,8 @@ pub fn start(app: &AppHandle) {
         refresh_soon(&a);
     });
     tauri::async_runtime::spawn(keep_on_top(app.clone()));
+    #[cfg(windows)]
+    watch_key(app.clone());
 }
 
 #[cfg(test)]

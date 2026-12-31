@@ -252,6 +252,23 @@ const miniPets = window.Pets.World(document.getElementById('pets'), {
   platforms: () => [],
   focus: () => (petFocus ? petPhase : null),
 });
+// Only the player, its ears and the pet take clicks: the empty space above them is cut out of the window.
+let shape = '', petHeld = 0;
+addEventListener('pointerdown', (e) => { if (e.target.closest('.pet')) { petHeld = Infinity; cutShape(); } }, true);
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { if (petHeld) petHeld = Date.now() + 2000; }, true); // it may be thrown: wait for it to land
+function cutShape() {
+  const s = st.s, top = (Number(document.documentElement.style.getPropertyValue('--oy')) || 0) * s;
+  let parts = [[0, top + 7 * s, innerWidth, innerHeight], [0, top, 42 * s, top + 8 * s]];
+  const pet = document.querySelector('.pet')?.getBoundingClientRect();
+  if (petHeld > Date.now()) parts = [[0, 0, innerWidth, innerHeight]];
+  // the pet's whole column (it hops), in steps of 8 px so a walking pet doesn't reshape the window every time
+  else if (pet?.width) parts.push([Math.floor((pet.left - 12) / 8) * 8, 0, Math.ceil((pet.right + 12) / 8) * 8, top + 8 * s]);
+  parts = parts.map((p) => p.map((v) => Math.round(v * devicePixelRatio)));
+  if (String(parts) === shape) return;
+  shape = String(parts);
+  invoke('mini_shape', { parts }).catch(() => { shape = ''; });
+}
+setInterval(cutShape, 100);
 setInterval(async () => {
   const f = await invoke('focus_get').catch(() => null);
   petPhase = f && f.phase !== 'idle' && !(f.left > 0) ? f.phase : null;

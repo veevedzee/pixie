@@ -32,7 +32,7 @@ Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML, CSS and JavaScrip
 - **Focus**: a study timer with history, weekly chart, streaks and time per course, an exam countdown, and an "Add a test" card.
 - **Grades**: type your coursework mark out of 60 and see what you need on the final (out of 40) for each grade, plus GPA and attendance.
 - **Inbox, WhatsApp, Courses and Music** tabs that dock Outlook on the web, WhatsApp Web, Moodle and your music app (Anghami, Spotify or Apple Music) inside Pixie (as Microsoft Edge app windows).
-- **Mini player** for what's playing, with play/pause/skip.
+- **Mini player** for what's playing, with play/pause/skip. F8 hides it or brings it back.
 - **Weather** with rain and storm alerts (Open-Meteo, no key needed).
 - **Morning briefing**: one notification with today's classes, what's due and the weather.
 - **Notifications** for new Moodle items, deadlines (3 days, 24 hours and 3 hours ahead) and classes.
