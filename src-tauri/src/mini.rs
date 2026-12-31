@@ -112,6 +112,18 @@ fn watch_key(app: AppHandle) {
     });
 }
 
+/// A window with a cut-out shape gets an old-style title bar painted over it by Windows whenever it's
+/// clicked or loses focus. The mini player has no title bar, so that painting is swallowed here.
+#[cfg(windows)]
+unsafe extern "system" fn no_title_bar(h: windows_sys::Win32::Foundation::HWND, msg: u32, w: usize, l: isize, _: usize, _: usize) -> isize {
+    use windows_sys::Win32::UI::{Shell::DefSubclassProc, WindowsAndMessaging::{WM_NCACTIVATE, WM_NCPAINT}};
+    match msg {
+        WM_NCPAINT | 0xAE | 0xAF => 0, // 0xAE, 0xAF: Windows' own unnamed "draw the caption / frame" messages
+        WM_NCACTIVATE => unsafe { DefSubclassProc(h, msg, w, -1) }, // -1: change focus without repainting the bar
+        _ => unsafe { DefSubclassProc(h, msg, w, l) },
+    }
+}
+
 /// From the mini window: the parts of it that hold something (left, top, right, bottom in px).
 /// The rest is cut out, so clicks above the player reach what's behind it.
 #[tauri::command]
@@ -120,6 +132,8 @@ pub fn mini_shape(window: WebviewWindow, parts: Vec<[i32; 4]>) {
     if window.label() == "mini" {
         use windows_sys::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_OR};
         unsafe {
+            // (adding it again changes nothing)
+            windows_sys::Win32::UI::Shell::SetWindowSubclass(hwnd(&window) as _, Some(no_title_bar), 1, 0);
             let all = CreateRectRgn(0, 0, 0, 0);
             for [l, t, r, b] in parts {
                 let part = CreateRectRgn(l, t, r, b);
